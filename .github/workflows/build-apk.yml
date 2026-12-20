@@ -1,479 +1,1473 @@
 name: Build Android APK
-
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Rozbalení Android projektu (22 souborů)
-        run: |
-          python3 - <<'PY'
-          import base64, gzip, json, pathlib
-          b64 = """
-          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
-          AA==
-          """
-          raw = gzip.decompress(base64.b64decode("".join(b64.split()))).decode("utf-8")
-          for f in json.loads(raw):
-              p = pathlib.Path(f["path"])
-              p.parent.mkdir(parents=True, exist_ok=True)
-              p.write_text(f["content"], encoding="utf-8")
-              print("OK", p)
-          PY
-
-      - name: Nastavení Java 17 (Temurin)
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Kontrola Android SDK 34 a licencí
-        run: |
-          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          if [ -z "$SDK_DIR" ]; then
-            echo "ANDROID_HOME není nastaveno" >&2
-            exit 1
-          fi
-          SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          if [ -x "$SDKMGR" ]; then
-            yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-            "$SDKMGR" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-          fi
-
-      - name: Nastavení Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Sestavení Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Nahrání výsledného APK jako Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: OneUI-WeatherBattery-Widget-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
-# KONEC-SOUBORU
+​on:
+push:
+branches: [ main, master ]
+workflow_dispatch:
+​jobs:
+build:
+runs-on: ubuntu-latest
+steps:
+- name: Vytvoření Android projektu v2.0 (2×3)
+run: |
+mkdir -p app/src/main/java/cz/oneui/weatherbattery
+mkdir -p app/src/main/res/layout
+mkdir -p app/src/main/res/xml
+mkdir -p app/src/main/res/drawable
+mkdir -p app/src/main/res/mipmap-anydpi-v26
+mkdir -p app/src/main/res/values
+​cat <<'EOF' > settings.gradle.kts
+pluginManagement {
+repositories {
+google()
+mavenCentral()
+gradlePluginPortal()
+}
+}
+dependencyResolutionManagement {
+repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+repositories {
+google()
+mavenCentral()
+}
+}
+rootProject.name = "OneUiWeatherBatteryWidget"
+include(":app")
+EOF
+​cat <<'EOF' > build.gradle.kts
+plugins {
+id("com.android.application") version "8.5.2" apply false
+id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+}
+EOF
+​cat <<'EOF' > gradle.properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+EOF
+​cat <<'EOF' > app/build.gradle.kts
+plugins {
+id("com.android.application")
+id("org.jetbrains.kotlin.android")
+}
+​android {
+namespace = "cz.oneui.weatherbattery"
+compileSdk = 34
+​defaultConfig {
+applicationId = "cz.oneui.weatherbattery"
+minSdk = 26
+targetSdk = 34
+versionCode = 2
+versionName = "2.0.0"
+}
+​buildTypes {
+release {
+isMinifyEnabled = false
+proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+}
+}
+compileOptions {
+sourceCompatibility = JavaVersion.VERSION_17
+targetCompatibility = JavaVersion.VERSION_17
+}
+kotlinOptions {
+jvmTarget = "17"
+}
+}
+​dependencies {
+implementation("androidx.core:core-ktx:1.13.1")
+implementation("androidx.appcompat:appcompat:1.7.0")
+implementation("androidx.work:work-runtime-ktx:2.9.1")
+implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+EOF
+​cat <<'EOF' > app/proguard-rules.pro
+-keep class cz.oneui.weatherbattery.WeatherBatteryWidget { *; }
+-keep class cz.oneui.weatherbattery.WeatherWorker { *; }
+EOF
+​cat <<'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+​<queries>
+<package android:name="com.samsung.android.app.watchmanager" />
+<package android:name="com.sec.android.app.shealth" />
+<package android:name="com.google.android.apps.youtube.music" />
+<package android:name="com.sec.android.daemonapp" />
+<package android:name="com.google.android.googlequicksearchbox" />
+<package android:name="com.windyty.android" />
+<package android:name="no.nrk.yr" />
+<package android:name="cz.chmi.aladin" />
+<intent>
+<action android:name="android.intent.action.VIEW" />
+<data android:scheme="https" />
+</intent>
+</queries>
+​<application
+android:allowBackup="true"
+android:icon="@mipmap/ic_launcher"
+android:label="@string/app_name"
+android:roundIcon="@mipmap/ic_launcher"
+android:supportsRtl="true"
+android:theme="@style/Theme.OneUiWidget">
+<activity
+android:name=".ConfigActivity"
+android:exported="true"
+android:windowSoftInputMode="adjustResize">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+<intent-filter>
+<action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+</intent-filter>
+</activity>
+​<receiver
+android:name=".WeatherBatteryWidget"
+android:exported="true"
+android:label="@string/widget_name">
+<intent-filter>
+<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+<action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
+<action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
+<action android:name="cz.oneui.weatherbattery.UPDATE_BATTERY" />
+<action android:name="cz.oneui.weatherbattery.REFRESH" />
+</intent-filter>
+<meta-data
+android:name="android.appwidget.provider"
+android:resource="@xml/weather_battery_widget_info" />
+</receiver>
+</application>
+</manifest>
+EOF
+​cat <<'EOF' > app/src/main/res/xml/weather_battery_widget_info.xml
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+android:configure="cz.oneui.weatherbattery.ConfigActivity"
+android:description="@string/widget_desc"
+android:initialLayout="@layout/widget_weather_battery_tall"
+android:maxResizeHeight="720dp"
+android:maxResizeWidth="340dp"
+android:minHeight="180dp"
+android:minResizeHeight="110dp"
+android:minResizeWidth="110dp"
+android:minWidth="110dp"
+android:resizeMode="horizontal|vertical"
+android:targetCellHeight="3"
+android:targetCellWidth="2"
+android:updatePeriodMillis="1800000"
+android:widgetCategory="home_screen"
+android:widgetFeatures="reconfigurable" />
+EOF
+​cat <<'EOF' > app/src/main/res/layout/widget_weather_battery.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:id="@+id/widget_root"
+android:layout_width="match_parent"
+android:layout_height="match_parent">
+​<ImageView
+android:id="@+id/img_bg"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:contentDescription="@null"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_weather"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="46"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_weather"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="54"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_phone_bat"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="29"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_phone_bat"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:id="@+id/row_acc"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="27"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_buds"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_buds"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_watch"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_watch"
+android:scaleType="fitXY" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="44"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_yt_music"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_music"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_yt_podcasts"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_podcasts"
+android:scaleType="fitXY" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+EOF
+​cat <<'EOF' > app/src/main/res/layout/widget_weather_battery_tall.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:id="@+id/widget_root"
+android:layout_width="match_parent"
+android:layout_height="match_parent">
+​<ImageView
+android:id="@+id/img_bg"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:contentDescription="@null"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_weather"
+android:layout_width="match_parent"
+android:layout_height="128dp"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_weather"
+android:scaleType="fitXY" />
+​<FrameLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="1" />
+​<ImageView
+android:id="@+id/img_phone_bat"
+android:layout_width="match_parent"
+android:layout_height="52dp"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_phone_bat"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:id="@+id/row_acc"
+android:layout_width="match_parent"
+android:layout_height="50dp"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_buds"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_buds"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_watch"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_watch"
+android:scaleType="fitXY" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="76dp"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_yt_music"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_music"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_yt_podcasts"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_podcasts"
+android:scaleType="fitXY" />
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ripple_slot.xml
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+android:color="#2EFFFFFF">
+<item android:id="@android:id/mask">
+<shape android:shape="rectangle">
+<solid android:color="#FFFFFF" />
+<corners android:radius="14dp" />
+</shape>
+</item>
+</ripple>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ic_launcher_bg.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<path android:fillColor="#0B2333" android:pathData="M0,0h108v108h-108z" />
+</vector>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ic_launcher_fg.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<path
+android:fillColor="#00000000"
+android:pathData="M34,54 A14,14 0 0,1 60,46 A10,10 0 0,1 74,56 A9,9 0 0,1 65,65 L37,65 A10,10 0 0,1 34,54 Z"
+android:strokeColor="#47B5CC"
+android:strokeLineCap="round"
+android:strokeLineJoin="round"
+android:strokeWidth="4.2" />
+<path
+android:fillColor="#6EB99B"
+android:pathData="M34,74 L74,74 A4,4 0 0,1 78,78 A4,4 0 0,1 74,82 L34,82 A4,4 0 0,1 30,78 A4,4 0 0,1 34,74 Z" />
+</vector>
+EOF
+​cat <<'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+<background android:drawable="@drawable/ic_launcher_bg" />
+<foreground android:drawable="@drawable/ic_launcher_fg" />
+</adaptive-icon>
+EOF
+​cat <<'EOF' > app/src/main/res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="app_name">One UI Widget</string>
+<string name="widget_name">Počasí, Baterie & YT Music (2×3)</string>
+<string name="widget_desc">Widget 2×3 ladící s kalendářem One UI: počasí + 1 den, baterie telefonu/sluchátek/hodinek a velká tlačítka YT Music.</string>
+<string name="cd_weather">Otevřít aplikaci počasí</string>
+<string name="cd_phone_bat">Otevřít nastavení widgetu</string>
+<string name="cd_buds">Otevřít Samsung Wearable</string>
+<string name="cd_watch">Otevřít Samsung Health</string>
+<string name="cd_yt_music">Otevřít Uloženou hudbu v YouTube Music</string>
+<string name="cd_yt_podcasts">Otevřít Nové podcasty v YouTube Music</string>
+</resources>
+EOF
+​cat <<'EOF' > app/src/main/res/values/themes.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<style name="Theme.OneUiWidget" parent="Theme.AppCompat.NoActionBar">
+<item name="android:windowBackground">#071018</item>
+<item name="android:statusBarColor">#071018</item>
+<item name="android:navigationBarColor">#071018</item>
+<item name="colorAccent">#47B5CC</item>
+</style>
+</resources>
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WidgetPrefs.kt
+package cz.oneui.weatherbattery
+​import android.content.Context
+import android.graphics.Color
+​data class WidgetConfig(
+val theme: String = "oneui",
+val bgStyle: String = "glass",
+val bgColor: String = "#0B2333",
+val opacity: Int = 93,
+val radiusAuto: Boolean = true,
+val radius: Int = 30,
+val innerShape: String = "pill",
+val borderWidth: Float = 1f,
+val borderOpacity: Int = 20,
+val borderColor: String = "#78B4D2",
+val showDivider: Boolean = true,
+val accentColor: String = "#47B5CC",
+val batTheme: String = "muted",
+val batPctColor: String = "white",
+val batPctBold: Boolean = true,
+val batPctScale: Int = 100,
+val ytTheme: String = "red",
+val tempScale: Int = 100,
+val paddingScale: Int = 100,
+val showUnitC: Boolean = false,
+val forecastStyle: String = "clean",
+val phoneStyle: String = "segments",
+val ytStyle: String = "pills",
+val showBuds: Boolean = true,
+val showWatch: Boolean = true,
+val citySubFormat: String = "full",
+val weatherApp: String = "google",
+val cityName: String = "Hodonín",
+val lat: Double = 48.8489,
+val lon: Double = 17.1324,
+val useGps: Boolean = false,
+val ytMusicUrl: String = "https://music.youtube.com/library",
+val ytPodcastsUrl: String = "https://music.youtube.com/podcasts",
+val manualBudsBat: Int = -1,
+val manualWatchBat: Int = -1
+)
+​data class WidgetData(
+val curTemp: Int = 10,
+val curCode: Int = 3,
+val city: String = "Hodonín",
+val day1Name: String = "Pondělí",
+val day1Code: Int = 61,
+val day1Max: Int = 10,
+val day1Min: Int = 5,
+val lastWeatherMs: Long = 0L,
+val phoneBat: Int = 28,
+val phoneCharging: Boolean = false,
+val budsBat: Int = -1,
+val watchBat: Int = -1
+)
+​object WidgetPrefs {
+private const val PREFS = "oneui_weather_battery_prefs"
+​fun parseColorSafe(hex: String, fallback: Int): Int {
+return try {
+Color.parseColor(if (hex.startsWith("#")) hex else "#$hex")
+} catch (_: Exception) {
+fallback
+}
+}
+​fun applyTheme(current: WidgetConfig, key: String): WidgetConfig {
+return when (key) {
+"amoled" -> current.copy(theme = key, bgStyle = "solid", bgColor = "#000000", opacity = 98, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 24, borderColor = "#FFFFFF", showDivider = true, accentColor = "#47B5CC", batTheme = "vivid", ytTheme = "red")
+"frost" -> current.copy(theme = key, bgStyle = "clear", bgColor = "#1E3446", opacity = 44, radiusAuto = false, radius = 32, innerShape = "pill", borderWidth = 1f, borderOpacity = 36, borderColor = "#FFFFFF", showDivider = true, accentColor = "#EEF4F8", batTheme = "mono", ytTheme = "mono")
+"slate" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#141923", opacity = 92, radiusAuto = false, radius = 22, innerShape = "rounded", borderWidth = 1.5f, borderOpacity = 34, borderColor = "#9B85CF", showDivider = true, accentColor = "#9B85CF", batTheme = "muted", ytTheme = "muted")
+"sunset" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#231A24", opacity = 90, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 34, borderColor = "#D9855E", showDivider = true, accentColor = "#D4AF6A", batTheme = "muted", ytTheme = "accent")
+"forest" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#0E2421", opacity = 92, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 28, borderColor = "#6EB99B", showDivider = true, accentColor = "#6EB99B", batTheme = "accent", ytTheme = "muted")
+else -> current.copy(theme = "oneui", bgStyle = "glass", bgColor = "#0B2333", opacity = 93, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 20, borderColor = "#78B4D2", showDivider = true, accentColor = "#47B5CC", batTheme = "muted", ytTheme = "red")
+}
+}
+​fun loadConfig(ctx: Context): WidgetConfig {
+val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+val d = WidgetConfig()
+return WidgetConfig(
+theme = p.getString("theme", d.theme) ?: d.theme,
+bgStyle = p.getString("bgStyle", d.bgStyle) ?: d.bgStyle,
+bgColor = p.getString("bgColor", d.bgColor) ?: d.bgColor,
+opacity = p.getInt("opacity", d.opacity),
+radiusAuto = p.getBoolean("radiusAuto", d.radiusAuto),
+radius = p.getInt("radius", d.radius),
+innerShape = p.getString("innerShape", d.innerShape) ?: d.innerShape,
+borderWidth = p.getFloat("borderWidth", d.borderWidth),
+borderOpacity = p.getInt("borderOpacity", d.borderOpacity),
+borderColor = p.getString("borderColor", d.borderColor) ?: d.borderColor,
+showDivider = p.getBoolean("showDivider", d.showDivider),
+accentColor = p.getString("accentColor", d.accentColor) ?: d.accentColor,
+batTheme = p.getString("batTheme", d.batTheme) ?: d.batTheme,
+batPctColor = p.getString("batPctColor", d.batPctColor) ?: d.batPctColor,
+batPctBold = p.getBoolean("batPctBold", d.batPctBold),
+batPctScale = p.getInt("batPctScale", d.batPctScale),
+ytTheme = p.getString("ytTheme", d.ytTheme) ?: d.ytTheme,
+tempScale = p.getInt("tempScale", d.tempScale),
+paddingScale = p.getInt("paddingScale", d.paddingScale),
+showUnitC = p.getBoolean("showUnitC", d.showUnitC),
+forecastStyle = p.getString("forecastStyle", d.forecastStyle) ?: d.forecastStyle,
+phoneStyle = p.getString("phoneStyle", d.phoneStyle) ?: d.phoneStyle,
+ytStyle = p.getString("ytStyle", d.ytStyle) ?: d.ytStyle,
+showBuds = p.getBoolean("showBuds", d.showBuds),
+showWatch = p.getBoolean("showWatch", d.showWatch),
+citySubFormat = p.getString("citySubFormat", d.citySubFormat) ?: d.citySubFormat,
+weatherApp = p.getString("weatherApp", d.weatherApp) ?: d.weatherApp,
+cityName = p.getString("cityName", d.cityName) ?: d.cityName,
+lat = Double.fromBits(p.getLong("latBits", d.lat.toBits())),
+lon = Double.fromBits(p.getLong("lonBits", d.lon.toBits())),
+useGps = p.getBoolean("useGps", d.useGps),
+ytMusicUrl = p.getString("ytMusicUrl", d.ytMusicUrl) ?: d.ytMusicUrl,
+ytPodcastsUrl = p.getString("ytPodcastsUrl", d.ytPodcastsUrl) ?: d.ytPodcastsUrl,
+manualBudsBat = p.getInt("manualBudsBat", d.manualBudsBat),
+manualWatchBat = p.getInt("manualWatchBat", d.manualWatchBat)
+)
+}
+​fun saveConfig(ctx: Context, c: WidgetConfig) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putString("theme", c.theme)
+.putString("bgStyle", c.bgStyle)
+.putString("bgColor", c.bgColor)
+.putInt("opacity", c.opacity)
+.putBoolean("radiusAuto", c.radiusAuto)
+.putInt("radius", c.radius)
+.putString("innerShape", c.innerShape)
+.putFloat("borderWidth", c.borderWidth)
+.putInt("borderOpacity", c.borderOpacity)
+.putString("borderColor", c.borderColor)
+.putBoolean("showDivider", c.showDivider)
+.putString("accentColor", c.accentColor)
+.putString("batTheme", c.batTheme)
+.putString("batPctColor", c.batPctColor)
+.putBoolean("batPctBold", c.batPctBold)
+.putInt("batPctScale", c.batPctScale)
+.putString("ytTheme", c.ytTheme)
+.putInt("tempScale", c.tempScale)
+.putInt("paddingScale", c.paddingScale)
+.putBoolean("showUnitC", c.showUnitC)
+.putString("forecastStyle", c.forecastStyle)
+.putString("phoneStyle", c.phoneStyle)
+.putString("ytStyle", c.ytStyle)
+.putBoolean("showBuds", c.showBuds)
+.putBoolean("showWatch", c.showWatch)
+.putString("citySubFormat", c.citySubFormat)
+.putString("weatherApp", c.weatherApp)
+.putString("cityName", c.cityName)
+.putLong("latBits", c.lat.toBits())
+.putLong("lonBits", c.lon.toBits())
+.putBoolean("useGps", c.useGps)
+.putString("ytMusicUrl", c.ytMusicUrl)
+.putString("ytPodcastsUrl", c.ytPodcastsUrl)
+.putInt("manualBudsBat", c.manualBudsBat)
+.putInt("manualWatchBat", c.manualWatchBat)
+.apply()
+}
+​fun loadData(ctx: Context): WidgetData {
+val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+val cfg = loadConfig(ctx)
+return WidgetData(
+curTemp = p.getInt("curTemp", 10),
+curCode = p.getInt("curCode", 3),
+city = p.getString("cachedCity", cfg.cityName) ?: cfg.cityName,
+day1Name = p.getString("day1Name", "Pondělí") ?: "Pondělí",
+day1Code = p.getInt("day1Code", 61),
+day1Max = p.getInt("day1Max", 10),
+day1Min = p.getInt("day1Min", 5),
+lastWeatherMs = p.getLong("lastWeatherMs", 0L),
+phoneBat = p.getInt("phoneBat", 28),
+phoneCharging = p.getBoolean("phoneCharging", false),
+budsBat = p.getInt("budsBat", -1),
+watchBat = p.getInt("watchBat", -1)
+)
+}
+​fun saveWeather(
+ctx: Context, curTemp: Int, curCode: Int, city: String,
+d1Name: String, d1Code: Int, d1Max: Int, d1Min: Int
+) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putInt("curTemp", curTemp)
+.putInt("curCode", curCode)
+.putString("cachedCity", city)
+.putString("day1Name", d1Name)
+.putInt("day1Code", d1Code)
+.putInt("day1Max", d1Max)
+.putInt("day1Min", d1Min)
+.putLong("lastWeatherMs", System.currentTimeMillis())
+.apply()
+}
+​fun saveAccessoryBattery(ctx: Context, buds: Int? = null, watch: Int? = null) {
+val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+if (buds != null && buds in 0..100) e.putInt("budsBat", buds)
+if (watch != null && watch in 0..100) e.putInt("watchBat", watch)
+e.apply()
+}
+​fun savePhoneBattery(ctx: Context, level: Int, charging: Boolean) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putInt("phoneBat", level.coerceIn(0, 100))
+.putBoolean("phoneCharging", charging)
+.apply()
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/DataFetcher.kt
+package cz.oneui.weatherbattery
+​import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.LocationManager
+import android.os.BatteryManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.roundToInt
+​data class GeoResult(val name: String, val lat: Double, val lon: Double)
+​object DataFetcher {
+fun wmoToLabel(code: Int): String = when (code) {
+0 -> "Jasno"
+1, 2 -> "Polojasno"
+3, 45, 48 -> "Zataženo"
+in 51..67, in 80..82, in 95..99 -> "Déšť"
+in 71..77, in 85..86 -> "Sníh"
+else -> "Oblačno"
+}
+​fun wmoToKind(code: Int): String = when (code) {
+0 -> "sun"
+1, 2 -> "partly"
+3, 45, 48 -> "cloud"
+in 71..77, in 85..86 -> "snow"
+else -> "rain"
+}
+​fun formatCitySubtitle(city: String, format: String): String {
+val today = LocalDate.now()
+val fullDay = when (today.dayOfWeek) {
+DayOfWeek.MONDAY -> "pondělí"
+DayOfWeek.TUESDAY -> "úterý"
+DayOfWeek.WEDNESDAY -> "středa"
+DayOfWeek.THURSDAY -> "čtvrtek"
+DayOfWeek.FRIDAY -> "pátek"
+DayOfWeek.SATURDAY -> "sobota"
+DayOfWeek.SUNDAY -> "neděle"
+}
+val shortDay = when (today.dayOfWeek) {
+DayOfWeek.MONDAY -> "po"
+DayOfWeek.TUESDAY -> "út"
+DayOfWeek.WEDNESDAY -> "st"
+DayOfWeek.THURSDAY -> "čt"
+DayOfWeek.FRIDAY -> "pá"
+DayOfWeek.SATURDAY -> "so"
+DayOfWeek.SUNDAY -> "ne"
+}
+val dateStr = "${today.dayOfMonth}. ${today.monthValue}."
+return when (format) {
+"city" -> city
+"day" -> "$city $fullDay"
+"short" -> "$city $shortDay $dateStr"
+else -> "$city · $fullDay $dateStr"
+}
+}
+​private fun dayToCzechFull(isoDate: String): String {
+return try {
+when (LocalDate.parse(isoDate).dayOfWeek) {
+DayOfWeek.MONDAY -> "Pondělí"
+DayOfWeek.TUESDAY -> "Úterý"
+DayOfWeek.WEDNESDAY -> "Středa"
+DayOfWeek.THURSDAY -> "Čtvrtek"
+DayOfWeek.FRIDAY -> "Pátek"
+DayOfWeek.SATURDAY -> "Sobota"
+DayOfWeek.SUNDAY -> "Neděle"
+}
+} catch (_: Exception) {
+"Pondělí"
+}
+}
+​fun readPhoneBattery(ctx: Context): Pair<Int, Boolean> {
+return try {
+val intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+val pct = if (level >= 0 && scale > 0) ((level * 100f) / scale).roundToInt().coerceIn(0, 100) else 28
+WidgetPrefs.savePhoneBattery(ctx, pct, charging)
+pct to charging
+} catch (_: Exception) {
+val d = WidgetPrefs.loadData(ctx)
+d.phoneBat to d.phoneCharging
+}
+}
+​@SuppressLint("MissingPermission")
+fun readBluetoothBatteries(ctx: Context) {
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+}
+try {
+val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+if (!adapter.isEnabled) return
+var foundBuds: Int? = null
+var foundWatch: Int? = null
+for (device in adapter.bondedDevices ?: emptySet()) {
+val level = try {
+(device.javaClass.getMethod("getBatteryLevel").invoke(device) as? Int)?.takeIf { it in 0..100 }
+} catch (: Exception) { null } ?: continue
+val n = try { (device.name ?: "").lowercase(Locale.ROOT) } catch (: SecurityException) { "" }
+if (isWatchDeviceName(n) && foundWatch == null) foundWatch = level
+else if (listOf("bud", "pod", "ear", "head", "sony", "wh-", "wf-", "jabra", "sound", "freebuds", "air").any { n.contains(it) } && foundBuds == null) foundBuds = level
+}
+if (foundBuds != null || foundWatch != null) WidgetPrefs.saveAccessoryBattery(ctx, foundBuds, foundWatch)
+} catch (_: Exception) {}
+}
+​fun isWatchDeviceName(name: String?): Boolean {
+val n = (name ?: "").lowercase(Locale.ROOT)
+return listOf("watch", "gear", "wear", "fit", "band").any { n.contains(it) }
+}
+​@SuppressLint("MissingPermission")
+@Suppress("DEPRECATION")
+private fun resolveLocation(ctx: Context, cfg: WidgetConfig): Triple<Double, Double, String> {
+if (!cfg.useGps || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+return Triple(cfg.lat, cfg.lon, cfg.cityName)
+}
+return try {
+val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+val loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+?: lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
+?: lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+?: return Triple(cfg.lat, cfg.lon, cfg.cityName)
+val city = try {
+Geocoder(ctx, Locale("cs", "CZ")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.locality ?: cfg.cityName
+} catch (: Exception) { cfg.cityName }
+Triple(loc.latitude, loc.longitude, city)
+} catch (: Exception) { Triple(cfg.lat, cfg.lon, cfg.cityName) }
+}
+​fun fetchWeather(ctx: Context): Boolean {
+return try {
+val cfg = WidgetPrefs.loadConfig(ctx)
+val (lat, lon, city) = resolveLocation(ctx, cfg)
+val urlStr = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2"
+val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+conn.disconnect()
+val cur = json.getJSONObject("current")
+val daily = json.getJSONObject("daily")
+WidgetPrefs.saveWeather(
+ctx,
+cur.getDouble("temperature_2m").roundToInt(),
+cur.getInt("weather_code"),
+city,
+dayToCzechFull(daily.getJSONArray("time").getString(1)),
+daily.getJSONArray("weather_code").getInt(1),
+daily.getJSONArray("temperature_2m_max").getDouble(1).roundToInt(),
+daily.getJSONArray("temperature_2m_min").getDouble(1).roundToInt()
+)
+true
+} catch (_: Exception) { false }
+}
+​fun geocodeCity(query: String): GeoResult? {
+return try {
+val urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(query.trim(), "UTF-8")}&count=1&language=cs&format=json"
+val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+conn.disconnect()
+val arr = json.optJSONArray("results") ?: return null
+if (arr.length() == 0) return null
+val first = arr.getJSONObject(0)
+GeoResult(first.getString("name"), first.getDouble("latitude"), first.getDouble("longitude"))
+} catch (_: Exception) { null }
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WidgetRenderer.kt
+package cz.oneui.weatherbattery
+​import android.graphics.*
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+​data class BatPalette(val color: Int, val border: Int, val fill: Int, val fillStrong: Int)
+data class YtPalette(val iconBg: Int, val iconFg: Int, val border: Int, val fill: Int, val text: Int, val badgeFill: Int, val badgeTri: Int)
+​object WidgetRenderer {
+private fun withAlpha(color: Int, a01: Float): Int =
+Color.argb((a01.coerceIn(0f, 1f) * 255f).roundToInt(), Color.red(color), Color.green(color), Color.blue(color))
+​private fun shiftColor(color: Int, delta: Int): Int = Color.rgb(
+(Color.red(color) + delta).coerceIn(0, 255),
+(Color.green(color) + delta).coerceIn(0, 255),
+(Color.blue(color) + delta).coerceIn(0, 255)
+)
+​fun getBatteryPalette(pct: Int, cfg: WidgetConfig): BatPalette {
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+return when (cfg.batTheme) {
+"mono" -> BatPalette(Color.parseColor("#EEF4F8"), withAlpha(Color.WHITE, if (pct in 0..19) 0.78f else 0.36f), withAlpha(Color.WHITE, 0.08f), withAlpha(Color.WHITE, 0.24f))
+"accent" -> BatPalette(accent, withAlpha(accent, if (pct in 0..19) 0.85f else 0.56f), withAlpha(accent, 0.14f), withAlpha(accent, 0.36f))
+"vivid" -> when {
+pct >= 70 -> BatPalette(Color.parseColor("#34D399"), withAlpha(Color.parseColor("#34D399"), 0.65f), withAlpha(Color.parseColor("#10B981"), 0.16f), withAlpha(Color.parseColor("#10B981"), 0.38f))
+pct >= 40 -> BatPalette(Color.parseColor("#FBBF24"), withAlpha(Color.parseColor("#FBBF24"), 0.65f), withAlpha(Color.parseColor("#F59E0B"), 0.16f), withAlpha(Color.parseColor("#F59E0B"), 0.38f))
+pct >= 20 -> BatPalette(Color.parseColor("#FB923C"), withAlpha(Color.parseColor("#FB923C"), 0.72f), withAlpha(Color.parseColor("#F97316"), 0.18f), withAlpha(Color.parseColor("#F97316"), 0.42f))
+pct >= 0 -> BatPalette(Color.parseColor("#F87171"), withAlpha(Color.parseColor("#F87171"), 0.82f), withAlpha(Color.parseColor("#EF4444"), 0.22f), withAlpha(Color.parseColor("#EF4444"), 0.45f))
+else -> BatPalette(Color.parseColor("#94A3B8"), withAlpha(Color.WHITE, 0.24f), withAlpha(Color.WHITE, 0.06f), withAlpha(Color.WHITE, 0.12f))
+}
+else -> when {
+pct >= 70 -> BatPalette(Color.parseColor("#6EB99B"), withAlpha(Color.parseColor("#6EB99B"), 0.58f), withAlpha(Color.parseColor("#3D8B6E"), 0.16f), withAlpha(Color.parseColor("#3D8B6E"), 0.36f))
+pct >= 40 -> BatPalette(Color.parseColor("#D4AF6A"), withAlpha(Color.parseColor("#D4AF6A"), 0.58f), withAlpha(Color.parseColor("#B0873E"), 0.16f), withAlpha(Color.parseColor("#B0873E"), 0.36f))
+pct >= 20 -> BatPalette(Color.parseColor("#D9855E"), withAlpha(Color.parseColor("#D9855E"), 0.65f), withAlpha(Color.parseColor("#B5613B"), 0.18f), withAlpha(Color.parseColor("#B5613B"), 0.40f))
+pct >= 0 -> BatPalette(Color.parseColor("#D46669"), withAlpha(Color.parseColor("#D46669"), 0.76f), withAlpha(Color.parseColor("#A93F42"), 0.22f), withAlpha(Color.parseColor("#A93F42"), 0.44f))
+else -> BatPalette(Color.parseColor("#94A3B8"), withAlpha(Color.WHITE, 0.24f), withAlpha(Color.WHITE, 0.06f), withAlpha(Color.WHITE, 0.12f))
+}
+}
+}
+​private fun getYtPalette(cfg: WidgetConfig): YtPalette {
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+return when (cfg.ytTheme) {
+"muted" -> { val c = Color.parseColor("#B85A5E"); YtPalette(withAlpha(c, 0.85f), Color.WHITE, withAlpha(c, 0.62f), withAlpha(c, 0.18f), Color.parseColor("#EFC5C7"), c, Color.WHITE) }
+"accent" -> { val d = Color.parseColor("#0B2333"); YtPalette(withAlpha(accent, 0.88f), d, withAlpha(accent, 0.62f), withAlpha(accent, 0.18f), accent, accent, d) }
+"mono" -> { val w = Color.parseColor("#EEF4F8"); YtPalette(withAlpha(w, 0.20f), w, withAlpha(w, 0.42f), withAlpha(Color.WHITE, 0.10f), w, w, Color.parseColor("#0B2333")) }
+else -> { val r = Color.parseColor("#E5484D"); YtPalette(withAlpha(r, 0.88f), Color.WHITE, withAlpha(r, 0.65f), withAlpha(r, 0.20f), Color.parseColor("#F4A6A9"), r, Color.WHITE) }
+}
+}
+​private fun innerRadius(cfg: WidgetConfig, boxH: Float, dp: Float): Float = when (cfg.innerShape) {
+"square" -> 5f * dp
+"rounded" -> 12f * dp
+else -> boxH / 2f
+}
+​private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
+if (maxWidth <= 4f || paint.measureText(text) <= maxWidth) return text
+var end = text.length
+while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
+return text.substring(0, end).trimEnd() + "…"
+}
+​private fun basePaint(color: Int, sizePx: Float, bold: Boolean = false): Paint =
+Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+this.color = color
+textSize = sizePx
+typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+}
+​fun renderBackground(w: Int, h: Int, cfg: WidgetConfig, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val bgBase = WidgetPrefs.parseColorSafe(cfg.bgColor, Color.parseColor("#0B2333"))
+val alpha = (cfg.opacity.coerceIn(25, 100)) / 100f
+val strokePx = cfg.borderWidth * dp
+val rect = RectF(strokePx / 2f, strokePx / 2f, bw - strokePx / 2f, bh - strokePx / 2f)
+val rad = (if (cfg.radiusAuto) (if (isCompact) 26f else 32f) else cfg.radius.toFloat()) * dp
+​val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+style = Paint.Style.FILL
+shader = when (cfg.bgStyle) {
+"gradient" -> LinearGradient(0f, 0f, bw * 0.8f, bh.toFloat(), intArrayOf(withAlpha(shiftColor(bgBase, 26), alpha), withAlpha(bgBase, alpha), withAlpha(shiftColor(bgBase, -12), min(1f, alpha + 0.04f))), floatArrayOf(0f, 0.54f, 1f), Shader.TileMode.CLAMP)
+"clear" -> { val a = min(alpha, 0.45f); LinearGradient(0f, 0f, 0f, bh.toFloat(), intArrayOf(withAlpha(shiftColor(bgBase, 18), a * 1.1f), withAlpha(bgBase, a * 0.9f)), null, Shader.TileMode.CLAMP) }
+else -> null
+}
+if (shader == null) color = if (cfg.bgStyle == "solid") bgBase else withAlpha(bgBase, alpha)
+}
+canvas.drawRoundRect(rect, rad, rad, fillPaint)
+if (cfg.bgStyle == "glass" || cfg.bgStyle == "clear") {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+shader = LinearGradient(0f, 0f, 0f, bh * 0.32f, intArrayOf(withAlpha(Color.WHITE, 0.06f), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+})
+}
+if (cfg.borderWidth > 0f && cfg.borderOpacity > 0) {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+style = Paint.Style.STROKE; strokeWidth = strokePx
+color = withAlpha(WidgetPrefs.parseColorSafe(cfg.borderColor, Color.parseColor("#78B4D2")), cfg.borderOpacity / 100f)
+})
+}
+return bmp
+}
+​fun renderWeather(w: Int, h: Int, cfg: WidgetConfig, data: WidgetData, dp: Float, isCompact: Boolean, isNarrow: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val padF = cfg.paddingScale / 100f
+val padX = (if (isCompact) 10f else 12f) * dp * padF
+val padTop = (if (isCompact) 12f else 18f) * dp * padF
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+val scale = cfg.tempScale / 100f
+val scaleExtra = max(0f, scale - 1f)
+​val tempSp = (if (isCompact) (if (cfg.showUnitC) 36f else 44f) else (if (cfg.showUnitC) 44f else 56f)) * scale
+val tempPaint = basePaint(Color.WHITE, tempSp * dp, bold = true).apply { letterSpacing = -0.04f }
+val tempStr = "{data.curTemp}{if (cfg.showUnitC) "°C" else "°"}"
+val tempHeightApprox = tempSp * dp * (if (isCompact) 0.72f else 0.75f)
+val tempBaseline = padTop + tempHeightApprox
+canvas.drawText(tempStr, padX, tempBaseline, tempPaint)
+​val curKind = DataFetcher.wmoToKind(data.curCode)
+val curIconSize = (if (isCompact) 28f else 38f) * scale * dp
+val iconColor = if (curKind == "sun") Color.parseColor("#D4AF6A") else accent
+drawWeatherIcon(canvas, curKind, bw - padX - curIconSize / 2f, tempBaseline - 2f * dp, curIconSize, iconColor, dp)
+​val subGap = ((if (isCompact) 5f else 7f) + scaleExtra * (if (isCompact) 6f else 12f)) * dp
+val subBaseline = tempBaseline + subGap + 9f * dp
+val condLabel = DataFetcher.wmoToLabel(data.curCode)
+val condP = basePaint(withAlpha(Color.WHITE, 0.75f), (if (isCompact) 9f else 10f) * dp)
+val condW = condP.measureText(condLabel)
+canvas.drawText(condLabel, bw - padX - condW, subBaseline, condP)
+​val subP = basePaint(withAlpha(Color.WHITE, 0.88f), (if (isCompact) 9f else 10f) * dp)
+val subStr = fitText(DataFetcher.formatCitySubtitle(data.city, cfg.citySubFormat), subP, bw - padX * 2f - condW - 8f * dp)
+canvas.drawText(subStr, padX, subBaseline, subP)
+​val fcGapTop = ((if (isCompact) 8f else 15f) + scaleExtra * (if (isCompact) 10f else 18f)) * dp
+val fcY = subBaseline + fcGapTop
+val fcIconSz = (if (isCompact) 13f else 15f) * dp
+val nextKind = DataFetcher.wmoToKind(data.day1Code)
+val nextIconColor = if (nextKind == "partly" || nextKind == "sun") Color.parseColor("#D4AF6A") else accent
+​val fcPadX = if (cfg.forecastStyle == "pill") 8f * dp else 0f
+if (cfg.forecastStyle == "pill") {
+val pillRect = RectF(padX, fcY - 12f * dp, bw - padX, fcY + 8f * dp)
+val rad = if (cfg.innerShape == "square") 5f * dp else 10f * dp
+canvas.drawRoundRect(pillRect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.WHITE, 0.06f) })
+canvas.drawRoundRect(pillRect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * dp; color = withAlpha(Color.WHITE, 0.15f) })
+}
+​drawWeatherIcon(canvas, nextKind, padX + fcPadX + fcIconSz / 2f, fcY + 3f * dp, fcIconSz, nextIconColor, dp)
+val dayP = basePaint(Color.WHITE, (if (isCompact) 10.5f else 11.5f) * dp, bold = true)
+val hiP = basePaint(Color.WHITE, (if (isCompact) 11f else 13f) * dp, bold = true).apply { textAlign = Paint.Align.RIGHT }
+val loP = basePaint(withAlpha(Color.WHITE, 0.65f), (if (isCompact) 10f else 11f) * dp).apply { textAlign = Paint.Align.RIGHT }
+​val loStr = "{data.day1Min}°"
+val loW = loP.measureText(loStr)
+canvas.drawText(loStr, bw - padX - fcPadX, fcY + 2f * dp, loP)
+val sepX = bw - padX - fcPadX - loW - 4f * dp
+val sepP = basePaint(withAlpha(Color.WHITE, 0.35f), 10f * dp).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("/", sepX, fcY + 2f * dp, sepP)
+canvas.drawText("{data.day1Max}°", sepX - 7f * dp, fcY + 2f * dp, hiP)
+​val nextDesc = if (isCompact) data.day1Name else "${data.day1Name} · ${DataFetcher.wmoToLabel(data.day1Code)}"
+val maxDayW = bw - (padX + fcPadX) * 2f - fcIconSz - loW - 48f * dp
+canvas.drawText(fitText(nextDesc, dayP, maxDayW), padX + fcPadX + fcIconSz + 5f * dp, fcY + 2f * dp, dayP)
+​if (cfg.showDivider) {
+canvas.drawLine(padX, bh - 1f * dp, bw - padX, bh - 1f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.WHITE, 0.15f); strokeWidth = max(1f, 0.9f * dp) })
+}
+return bmp
+}
+​fun renderPhoneBattery(w: Int, h: Int, cfg: WidgetConfig, pct: Int, charging: Boolean, dp: Float, isCompact: Boolean, isNarrow: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val padX = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val pillH = min(bh - 4f * dp, (if (isCompact) 32f else 44f) * dp)
+val top = (bh - pillH) / 2f
+val rect = RectF(padX, top, bw - padX, top + pillH)
+val pal = getBatteryPalette(pct, cfg)
+val rad = if (cfg.innerShape == "pill") 14f * dp else innerRadius(cfg, pillH, dp)
+val pctColor = if (cfg.batPctColor == "white") Color.WHITE else pal.color
+val pctScale = cfg.batPctScale / 100f
+​canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fill })
+if (cfg.phoneStyle == "fill") {
+val clip = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
+canvas.save(); canvas.clipPath(clip)
+canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * (pct.coerceIn(0, 100) / 100f), rect.bottom, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fillStrong })
+canvas.restore()
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+val cy = rect.centerY()
+if (charging) drawBoltIcon(canvas, rect.left + 14f * dp, cy, 13f * dp, pal.color)
+else drawPhoneIcon(canvas, rect.left + 14f * dp, cy, 13f * dp, pal.color, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 11f else 12.5f) * dp, bold = true)
+canvas.drawText("Telefon", rect.left + 25f * dp, cy - (tP.fontMetrics.ascent + tP.fontMetrics.descent) / 2f, tP)
+val pP = basePaint(pctColor, (if (isCompact) 15f else 20f) * pctScale * dp, bold = cfg.batPctBold).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("$pct%", rect.right - 10f * dp, cy - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+} else {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+val topY = rect.top + pillH * 0.38f
+if (charging) drawBoltIcon(canvas, rect.left + 13f * dp, topY, 12f * dp, pal.color)
+else drawPhoneIcon(canvas, rect.left + 13f * dp, topY, 12f * dp, pal.color, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 11f else 12.5f) * dp, bold = true)
+canvas.drawText("Telefon", rect.left + 24f * dp, topY - (tP.fontMetrics.ascent + tP.fontMetrics.descent) / 2f, tP)
+val pP = basePaint(pctColor, (if (isCompact) 14f else 19f) * pctScale * dp, bold = cfg.batPctBold).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("$pct%", rect.right - 10f * dp, topY - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+​val barL = rect.left + 10f * dp; val barR = rect.right - 10f * dp
+val barH = (if (isCompact) 5f else 7.5f) * dp
+val barT = rect.bottom - (if (isCompact) 5f else 7f) * dp - barH
+if (cfg.phoneStyle == "bar") {
+canvas.drawRoundRect(RectF(barL, barT, barR, barT + barH), barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 0.4f) })
+canvas.drawRoundRect(RectF(barL, barT, barL + (barR - barL) * (pct.coerceIn(0, 100) / 100f), barT + barH), barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.color })
+} else {
+val segs = 10; val gap = 3f * dp; val segW = (barR - barL - gap * (segs - 1)) / segs
+val active = ((pct.coerceIn(0, 100) / 100f) * segs).roundToInt()
+for (i in 0 until segs) {
+canvas.drawRoundRect(RectF(barL + i * (segW + gap), barT, barL + i * (segW + gap) + segW, barT + barH), 2.5f * dp, 2.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (i < active) pal.color else withAlpha(Color.WHITE, 0.14f) })
+}
+}
+}
+return bmp
+}
+​fun renderAccessoryPill(w: Int, h: Int, cfg: WidgetConfig, pct: Int, isWatch: Boolean, isLeft: Boolean, hasPair: Boolean, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val outerPad = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val innerGap = 3f * dp
+val left = if (!hasPair || isLeft) outerPad else innerGap
+val right = if (!hasPair || !isLeft) bw - outerPad else bw - innerGap
+val pillH = min(bh - 3f * dp, (if (isCompact) 31f else 44f) * dp)
+val top = (bh - pillH) / 2f
+val rect = RectF(left, top, right, top + pillH)
+val rad = innerRadius(cfg, pillH, dp)
+val pal = getBatteryPalette(pct, cfg)
+val pctColor = if (cfg.batPctColor == "white") Color.WHITE else pal.color
+val pctScale = cfg.batPctScale / 100f
+​canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fill })
+if (pct in 1..100) {
+val clip = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
+canvas.save(); canvas.clipPath(clip)
+canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * (pct / 100f), rect.bottom, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fillStrong })
+canvas.restore()
+}
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+​val pctStr = if (pct in 0..100) "$pct%" else "– %"
+val pP = basePaint(pctColor, (if (isCompact) 13f else 18.5f) * pctScale * dp, bold = cfg.batPctBold)
+val icSz = (if (isCompact) 13f else 16f) * dp
+val totalW = icSz + 5f * dp + pP.measureText(pctStr)
+val sx = rect.centerX() - totalW / 2f
+val cy = rect.centerY()
+if (isWatch) drawWatchIcon(canvas, sx + icSz / 2f, cy, icSz, pal.color, dp)
+else drawBudsIcon(canvas, sx + icSz / 2f, cy, icSz, pal.color, dp)
+canvas.drawText(pctStr, sx + icSz + 5f * dp, cy - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+return bmp
+}
+​fun renderYtButton(w: Int, h: Int, cfg: WidgetConfig, isPodcast: Boolean, isLeft: Boolean, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val outerPad = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val innerGap = 3f * dp
+val left = if (isLeft) outerPad else innerGap
+val right = if (isLeft) bw - innerGap else bw - outerPad
+val ytPal = getYtPalette(cfg)
+val title = if (isPodcast) "Podcasty" else "Hudba"
+val sub = if (isPodcast) "Nové" else "Uložená"
+​if (cfg.ytStyle == "icons") {
+val btnH = min(bh - 14f * dp, (if (isCompact) 30f else 54f) * dp)
+val top = (bh - btnH - 12f * dp) / 2f
+val rect = RectF(left, top, right, top + btnH)
+val rad = innerRadius(cfg, btnH, dp)
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 0.28f) })
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * dp; color = withAlpha(Color.WHITE, 0.34f) })
+val cr = (if (isCompact) 9f else 15f) * dp
+canvas.drawCircle(rect.centerX(), rect.centerY(), cr, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ytPal.iconBg })
+if (isPodcast) drawMicIcon(canvas, rect.centerX(), rect.centerY(), cr * 1.1f, ytPal.iconFg, dp)
+else drawMusicIcon(canvas, rect.centerX(), rect.centerY(), cr * 1.1f, ytPal.iconFg, dp)
+val lP = basePaint(withAlpha(Color.WHITE, 0.90f), (if (isCompact) 9f else 11f) * dp, bold = true).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(title, rect.centerX(), rect.bottom + 10.5f * dp, lP)
+} else {
+val btnH = min(bh - 4f * dp, (if (isCompact) 36f else 68f) * dp)
+val top = (bh - btnH) / 2f
+val rect = RectF(left, top, right, top + btnH)
+val rad = innerRadius(cfg, btnH, dp)
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ytPal.fill })
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.45f * dp; color = ytPal.border })
+val cx = rect.centerX(); val cy = rect.centerY()
+val icSz = (if (isCompact) 12f else 19f) * dp
+val icY = if (isCompact) cy - 5f * dp else cy - 13f * dp
+if (isPodcast) drawMicIcon(canvas, cx, icY, icSz, ytPal.text, dp)
+else drawMusicIcon(canvas, cx, icY, icSz, ytPal.text, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 9.5f else 12.5f) * dp, bold = true).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(title, cx, if (isCompact) cy + 10f * dp else cy + 9f * dp, tP)
+if (!isCompact) {
+val sP = basePaint(withAlpha(Color.WHITE, 0.65f), 9.5f * dp).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(sub, cx, cy + 22f * dp, sP)
+}
+}
+return bmp
+}
+​fun renderCompositePreview(w: Int, h: Int, cfg: WidgetConfig, data: WidgetData, dp: Float): Bitmap {
+val isCompact = (h / dp) <= 255f
+val bmp = renderBackground(w, h, cfg, dp, isCompact)
+val c = Canvas(bmp)
+val weatherH = if (isCompact) (h * 0.46f).roundToInt() else (128f * dp).roundToInt()
+c.drawBitmap(renderWeather(w, weatherH, cfg, data, dp, isCompact, true), 0f, 0f, null)
+val pH = (52f * dp).roundToInt(); val accH = (50f * dp).roundToInt(); val ytH = (76f * dp).roundToInt()
+val ytY = h - ytH; val accY = ytY - accH; val pY = accY - pH
+c.drawBitmap(renderPhoneBattery(w, pH, cfg, data.phoneBat, data.phoneCharging, dp, isCompact, true), 0f, pY.toFloat(), null)
+val bv = if (cfg.manualBudsBat in 0..100) cfg.manualBudsBat else data.budsBat
+val wv = if (cfg.manualWatchBat in 0..100) cfg.manualWatchBat else data.watchBat
+val half = w / 2
+if (cfg.showBuds) c.drawBitmap(renderAccessoryPill(half, accH, cfg, bv, false, true, cfg.showWatch, dp, isCompact), 0f, accY.toFloat(), null)
+if (cfg.showWatch) c.drawBitmap(renderAccessoryPill(w - half, accH, cfg, wv, true, false, cfg.showBuds, dp, isCompact), half.toFloat(), accY.toFloat(), null)
+c.drawBitmap(renderYtButton(half, ytH, cfg, false, true, dp, isCompact), 0f, ytY.toFloat(), null)
+c.drawBitmap(renderYtButton(w - half, ytH, cfg, true, false, dp, isCompact), half.toFloat(), ytY.toFloat(), null)
+return bmp
+}
+​private fun drawWeatherIcon(canvas: Canvas, kind: String, cx: Float, bottomY: Float, size: Float, color: Int, dp: Float) {
+val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = max(1.4f * dp, size * 0.09f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+when (kind) {
+"sun" -> { val cy = bottomY - size / 2f; canvas.drawCircle(cx, cy, size * 0.23f, stroke); for (i in 0 until 8) { val a = Math.toRadians((i * 45).toDouble()); canvas.drawLine(cx + Math.cos(a).toFloat() * size * 0.34f, cy + Math.sin(a).toFloat() * size * 0.34f, cx + Math.cos(a).toFloat() * size * 0.46f, cy + Math.sin(a).toFloat() * size * 0.46f, stroke) } }
+"cloud" -> drawCloudShape(canvas, cx, bottomY - stroke.strokeWidth / 2f, size, stroke)
+"partly" -> { val scx = cx + size * 0.16f; val scy = bottomY - size * 0.56f; val sr = size * 0.18f; canvas.drawArc(RectF(scx - sr, scy - sr, scx + sr, scy + sr), -145f, 225f, false, stroke); drawCloudShape(canvas, cx - size * 0.05f, bottomY - stroke.strokeWidth / 2f, size * 0.84f, stroke) }
+"snow" -> { drawCloudShape(canvas, cx, bottomY - size * 0.28f, size * 0.92f, stroke); val d = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }; canvas.drawCircle(cx - size * 0.2f, bottomY - size * 0.1f, max(1.2f, size * 0.06f), d); canvas.drawCircle(cx, bottomY - size * 0.05f, max(1.2f, size * 0.06f), d); canvas.drawCircle(cx + size * 0.2f, bottomY - size * 0.1f, max(1.2f, size * 0.06f), d) }
+else -> { drawCloudShape(canvas, cx, bottomY - size * 0.28f, size * 0.94f, stroke); canvas.drawLine(cx - size * 0.22f, bottomY - size * 0.18f, cx - size * 0.22f, bottomY - size * 0.04f, stroke); canvas.drawLine(cx, bottomY - size * 0.13f, cx, bottomY - stroke.strokeWidth / 2f, stroke); canvas.drawLine(cx + size * 0.22f, bottomY - size * 0.18f, cx + size * 0.22f, bottomY - size * 0.04f, stroke) }
+}
+}
+​private fun drawCloudShape(canvas: Canvas, cx: Float, botY: Float, w: Float, paint: Paint) {
+val h = w * 0.56f; val left = cx - w * 0.44f; val right = cx + w * 0.44f
+canvas.drawPath(Path().apply {
+moveTo(left + h * 0.34f, botY); lineTo(right - h * 0.28f, botY)
+cubicTo(right + w * 0.05f, botY, right + w * 0.04f, botY - h * 0.56f, right - w * 0.18f, botY - h * 0.56f)
+cubicTo(cx + w * 0.16f, botY - h * 1.15f, cx - w * 0.22f, botY - h * 1.10f, cx - w * 0.26f, botY - h * 0.56f)
+cubicTo(left - w * 0.04f, botY - h * 0.56f, left - w * 0.03f, botY, left + h * 0.34f, botY); close()
+}, paint)
+}
+​private fun drawPhoneIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp }
+c.drawRoundRect(RectF(cx - s * 0.3f, cy - s * 0.48f, cx + s * 0.3f, cy + s * 0.48f), 2f * dp, 2f * dp, p)
+c.drawCircle(cx, cy + s * 0.28f, 0.8f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+}
+private fun drawBoltIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int) {
+val h = s * 0.5f; c.drawPath(Path().apply { moveTo(cx + h * 0.15f, cy - h); lineTo(cx - h * 0.65f, cy + h * 0.1f); lineTo(cx, cy + h * 0.1f); lineTo(cx - h * 0.2f, cy + h); lineTo(cx + h * 0.65f, cy - h * 0.12f); lineTo(cx + h * 0.04f, cy - h * 0.12f); close() }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+}
+private fun drawBudsIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; strokeCap = Paint.Cap.ROUND }
+val r = s * 0.42f; c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f, false, p)
+c.drawRoundRect(RectF(cx - r - 1f * dp, cy, cx - r + 2.6f * dp, cy + r * 0.95f), 1.3f * dp, 1.3f * dp, p)
+c.drawRoundRect(RectF(cx + r - 2.6f * dp, cy, cx + r + 1f * dp, cy + r * 0.95f), 1.3f * dp, 1.3f * dp, p)
+}
+private fun drawWatchIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; strokeCap = Paint.Cap.ROUND }
+val r = s * 0.3f; c.drawCircle(cx, cy, r, p); c.drawLine(cx, cy - r * 0.48f, cx, cy, p); c.drawLine(cx, cy, cx + r * 0.36f, cy + r * 0.25f, p)
+c.drawLine(cx - r * 0.45f, cy - r - 2.2f * dp, cx + r * 0.45f, cy - r - 2.2f * dp, p); c.drawLine(cx - r * 0.45f, cy + r + 2.2f * dp, cx + r * 0.45f, cy + r + 2.2f * dp, p)
+}
+private fun drawMusicIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; strokeCap = Paint.Cap.ROUND }
+val h = s * 0.4f; c.drawLine(cx - h * 0.35f, cy + h * 0.65f, cx - h * 0.35f, cy - h * 0.65f, p); c.drawLine(cx + h * 0.65f, cy + h * 0.45f, cx + h * 0.65f, cy - h * 0.85f, p); c.drawLine(cx - h * 0.35f, cy - h * 0.65f, cx + h * 0.65f, cy - h * 0.85f, p)
+val d = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }; c.drawCircle(cx - h * 0.6f, cy + h * 0.65f, h * 0.28f, d); c.drawCircle(cx + h * 0.4f, cy + h * 0.45f, h * 0.28f, d)
+}
+private fun drawMicIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.45f * dp; strokeCap = Paint.Cap.ROUND }
+val h = s * 0.38f; c.drawRoundRect(RectF(cx - h * 0.42f, cy - h * 0.95f, cx + h * 0.42f, cy + h * 0.25f), h * 0.42f, h * 0.42f, p)
+c.drawArc(RectF(cx - h * 0.88f, cy - h * 0.35f, cx + h * 0.88f, cy + h * 0.65f), 0f, 180f, false, p); c.drawLine(cx, cy + h * 0.65f, cx, cy + h * 1.0f, p)
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WeatherWorker.kt
+package cz.oneui.weatherbattery
+​import android.content.Context
+import androidx.work.*
+import java.util.concurrent.TimeUnit
+​class WeatherWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
+override suspend fun doWork(): Result {
+DataFetcher.readPhoneBattery(applicationContext)
+DataFetcher.readBluetoothBatteries(applicationContext)
+DataFetcher.fetchWeather(applicationContext)
+WeatherBatteryWidget.updateAllWidgets(applicationContext)
+return Result.success()
+}
+​companion object {
+fun schedulePeriodic(ctx: Context) {
+WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+"oneui_weather_periodic",
+ExistingPeriodicWorkPolicy.KEEP,
+PeriodicWorkRequestBuilder<WeatherWorker>(30, TimeUnit.MINUTES).setConstraints(Constraints.NONE).build()
+)
+}
+fun refreshNow(ctx: Context) {
+WorkManager.getInstance(ctx).enqueueUniqueWork(
+"oneui_weather_now",
+ExistingWorkPolicy.REPLACE,
+OneTimeWorkRequestBuilder<WeatherWorker>().build()
+)
+}
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WeatherBatteryWidget.kt
+package cz.oneui.weatherbattery
+​import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.bluetooth.BluetoothDevice
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import kotlin.math.min
+import kotlin.math.roundToInt
+​class WeatherBatteryWidget : AppWidgetProvider() {
+override fun onEnabled(context: Context) {
+super.onEnabled(context)
+WeatherWorker.schedulePeriodic(context)
+WeatherWorker.refreshNow(context)
+}
+​override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+DataFetcher.readPhoneBattery(context)
+DataFetcher.readBluetoothBatteries(context)
+ids.forEach { updateSingleWidget(context, mgr, it) }
+WeatherWorker.schedulePeriodic(context)
+WeatherWorker.refreshNow(context)
+}
+​override fun onAppWidgetOptionsChanged(context: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle) {
+updateSingleWidget(context, mgr, id)
+}
+​override fun onReceive(context: Context, intent: Intent) {
+super.onReceive(context, intent)
+when (intent.action) {
+"cz.oneui.weatherbattery.UPDATE_BATTERY" -> {
+WidgetPrefs.saveAccessoryBattery(
+context,
+if (intent.hasExtra("buds_level")) intent.getIntExtra("buds_level", -1) else null,
+if (intent.hasExtra("watch_level")) intent.getIntExtra("watch_level", -1) else null
+)
+updateAllWidgets(context)
+}
+"cz.oneui.weatherbattery.REFRESH" -> WeatherWorker.refreshNow(context)
+"android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" -> {
+val lvl = intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1)
+if (lvl in 0..100) {
+val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+val nm = try { dev?.name } catch (_: SecurityException) { null }
+if (DataFetcher.isWatchDeviceName(nm)) WidgetPrefs.saveAccessoryBattery(context, watch = lvl)
+else WidgetPrefs.saveAccessoryBattery(context, buds = lvl)
+updateAllWidgets(context)
+}
+}
+"android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" -> {
+DataFetcher.readBluetoothBatteries(context)
+updateAllWidgets(context)
+}
+}
+}
+​companion object {
+fun updateAllWidgets(ctx: Context) {
+val mgr = AppWidgetManager.getInstance(ctx)
+mgr.getAppWidgetIds(ComponentName(ctx, WeatherBatteryWidget::class.java)).forEach { updateSingleWidget(ctx, mgr, it) }
+}
+​private fun updateSingleWidget(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
+val cfg = WidgetPrefs.loadConfig(ctx)
+val data = WidgetPrefs.loadData(ctx)
+val (phoneBat, charging) = DataFetcher.readPhoneBattery(ctx)
+val opts = mgr.getAppWidgetOptions(widgetId)
+val wDp = (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).takeIf { it > 0 } ?: 180).toFloat().coerceIn(145f, 360f)
+val hDp = (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 320).takeIf { it > 0 } ?: 320).toFloat().coerceIn(160f, 760f)
+val isCompact = hDp <= 255f
+val scale = min(ctx.resources.displayMetrics.density, if (wDp * hDp > 90_000f) 1.9f else 2.4f)
+val bgScale = min(scale, 1.8f)
+​val views = RemoteViews(ctx.packageName, if (isCompact) R.layout.widget_weather_battery else R.layout.widget_weather_battery_tall)
+views.setImageViewBitmap(R.id.img_bg, WidgetRenderer.renderBackground((wDp * bgScale).roundToInt(), (hDp * bgScale).roundToInt(), cfg, bgScale, isCompact))
+​val fullW = (wDp * scale).roundToInt()
+val weatherHDp = if (isCompact) hDp * 0.46f else 128f
+views.setImageViewBitmap(R.id.img_weather, WidgetRenderer.renderWeather(fullW, (weatherHDp * scale).roundToInt(), cfg, data, scale, isCompact, true))
+​val pHDp = if (isCompact) (hDp * 0.54f) * 0.29f else 52f
+val accHDp = if (isCompact) (hDp * 0.54f) * 0.27f else 50f
+val ytHDp = if (isCompact) (hDp * 0.54f) * 0.44f else 76f
+views.setImageViewBitmap(R.id.img_phone_bat, WidgetRenderer.renderPhoneBattery(fullW, (pHDp * scale).roundToInt(), cfg, phoneBat, charging, scale, isCompact, true))
+​val bv = if (cfg.manualBudsBat in 0..100) cfg.manualBudsBat else data.budsBat
+val wv = if (cfg.manualWatchBat in 0..100) cfg.manualWatchBat else data.watchBat
+val hasPair = cfg.showBuds && cfg.showWatch
+val accH = (accHDp * scale).roundToInt()
+if (!cfg.showBuds && !cfg.showWatch) {
+views.setViewVisibility(R.id.row_acc, View.GONE)
+} else {
+views.setViewVisibility(R.id.row_acc, View.VISIBLE)
+views.setViewVisibility(R.id.img_buds, if (cfg.showBuds) View.VISIBLE else View.GONE)
+views.setViewVisibility(R.id.img_watch, if (cfg.showWatch) View.VISIBLE else View.GONE)
+if (cfg.showBuds) views.setImageViewBitmap(R.id.img_buds, WidgetRenderer.renderAccessoryPill(if (hasPair) fullW / 2 else fullW, accH, cfg, bv, false, true, hasPair, scale, isCompact))
+if (cfg.showWatch) views.setImageViewBitmap(R.id.img_watch, WidgetRenderer.renderAccessoryPill(if (hasPair) fullW - fullW / 2 else fullW, accH, cfg, wv, true, false, hasPair, scale, isCompact))
+}
+​val halfW = fullW / 2; val ytH = (ytHDp * scale).roundToInt()
+views.setImageViewBitmap(R.id.img_yt_music, WidgetRenderer.renderYtButton(halfW, ytH, cfg, false, true, scale, isCompact))
+views.setImageViewBitmap(R.id.img_yt_podcasts, WidgetRenderer.renderYtButton(fullW - halfW, ytH, cfg, true, false, scale, isCompact))
+​views.setOnClickPendingIntent(R.id.img_weather, pi(ctx, widgetId * 10 + 1, weatherIntent(ctx, cfg)))
+views.setOnClickPendingIntent(R.id.img_phone_bat, pi(ctx, widgetId * 10 + 2, configIntent(ctx, widgetId)))
+views.setOnClickPendingIntent(R.id.img_buds, pi(ctx, widgetId * 10 + 3, pkgIntent(ctx, "com.samsung.android.app.watchmanager", widgetId)))
+views.setOnClickPendingIntent(R.id.img_watch, pi(ctx, widgetId * 10 + 4, pkgIntent(ctx, "com.sec.android.app.shealth", widgetId)))
+views.setOnClickPendingIntent(R.id.img_yt_music, pi(ctx, widgetId * 10 + 5, ytIntent(ctx, cfg.ytMusicUrl, widgetId)))
+views.setOnClickPendingIntent(R.id.img_yt_podcasts, pi(ctx, widgetId * 10 + 6, ytIntent(ctx, cfg.ytPodcastsUrl, widgetId)))
+mgr.updateAppWidget(widgetId, views)
+}
+​private fun pi(ctx: Context, code: Int, intent: Intent) =
+PendingIntent.getActivity(ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+​private fun configIntent(ctx: Context, id: Int) = Intent(ctx, ConfigActivity::class.java).apply {
+putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+}
+​private fun pkgIntent(ctx: Context, pkg: String, id: Int) =
+ctx.packageManager.getLaunchIntentForPackage(pkg)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } ?: configIntent(ctx, id)
+​private fun weatherIntent(ctx: Context, cfg: WidgetConfig): Intent {
+val pm = ctx.packageManager
+val pkg = when (cfg.weatherApp) {
+"google" -> "com.google.android.googlequicksearchbox"
+"windy" -> "com.windyty.android"
+"yr" -> "no.nrk.yr"
+"aladin" -> "cz.chmi.aladin"
+else -> "com.sec.android.daemonapp"
+}
+if (cfg.weatherApp == "google") {
+val gw = Intent(Intent.ACTION_VIEW, Uri.parse("dynact://velour/weather/ProxyActivity")).apply { setPackage(pkg); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+if (gw.resolveActivity(pm) != null) return gw
+}
+pm.getLaunchIntentForPackage(pkg)?.let { return it.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } }
+return Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=pocasi")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+}
+​private fun ytIntent(ctx: Context, url: String, id: Int): Intent {
+val pm = ctx.packageManager
+val ytPkg = "com.google.android.apps.youtube.music"
+val deep = Intent(Intent.ACTION_VIEW, Uri.parse(url.trim().ifEmpty { "https://music.youtube.com/library" })).apply { setPackage(ytPkg); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+if (deep.resolveActivity(pm) != null) return deep
+pm.getLaunchIntentForPackage(ytPkg)?.let { return it.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } }
+return configIntent(ctx, id)
+}
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/ConfigActivity.kt
+package cz.oneui.weatherbattery
+​import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import kotlinx.coroutines.*
+import kotlin.math.roundToInt
+​class ConfigActivity : AppCompatActivity() {
+private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+private lateinit var cfg: WidgetConfig
+private lateinit var previewImg: ImageView
+private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+​override fun onCreate(savedInstanceState: Bundle?) {
+super.onCreate(savedInstanceState)
+setResult(RESULT_CANCELED)
+appWidgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+cfg = WidgetPrefs.loadConfig(this)
+DataFetcher.readPhoneBattery(this)
+DataFetcher.readBluetoothBatteries(this)
+buildUi()
+refreshPreview()
+}
+​override fun onDestroy() { super.onDestroy(); scope.cancel() }
+​private fun refreshPreview() {
+previewImg.setImageBitmap(WidgetRenderer.renderCompositePreview(dp(200), dp(320), cfg, WidgetPrefs.loadData(this), resources.displayMetrics.density))
+}
+​private fun card() = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14))
+background = GradientDrawable().apply { setColor(Color.parseColor("#0C1C28")); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.parseColor("#2A78B4D2")) }
+layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+}
+​private fun title(t: String) = TextView(this).apply { text = t.uppercase(); textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 0, 0, dp(8)) }
+private fun lbl(t: String) = TextView(this).apply { text = t; textSize = 12.5f; setTextColor(Color.parseColor("#DCE6EE")); setPadding(0, dp(6), 0, dp(4)) }
+​private fun buildUi() {
+val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#071018")) }
+val hdr = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(14), dp(16), dp(10)); setBackgroundColor(Color.parseColor("#091520")) }
+hdr.addView(TextView(this).apply { text = "One UI Widget 2×3 — Nastavení"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LinearLayout.LayoutParams(dp(170), dp(272)).apply { topMargin = dp(8) } }
+hdr.addView(previewImg); root.addView(hdr)
+​val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(24)) }
+​body.addView(card().apply {
+addView(title("Témata & Podklad"))
+addView(chips(listOf("oneui" to "One UI", "amoled" to "AMOLED", "frost" to "Sklo", "slate" to "Břidlice", "sunset" to "Soumrak", "forest" to "Lesní"), { cfg.theme }) { k -> cfg = WidgetPrefs.applyTheme(cfg, k); buildUi(); refreshPreview() })
+addView(slider("Průhlednost", cfg.opacity, 25, 100, "%") { v -> cfg = cfg.copy(opacity = v); refreshPreview() })
+addView(slider("Velikost teploty", cfg.tempScale, 80, 115, "%") { v -> cfg = cfg.copy(tempScale = v); refreshPreview() })
+addView(switchRow("Zobrazit „°C“ u teploty", cfg.showUnitC) { ch -> cfg = cfg.copy(showUnitC = ch); refreshPreview() })
+addView(switchRow("Oddělovací linka pod počasím", cfg.showDivider) { ch -> cfg = cfg.copy(showDivider = ch); refreshPreview() })
+})
+​body.addView(card().apply {
+addView(title("Procenta baterií & Styly"))
+addView(lbl("Barva procent"))
+addView(chips(listOf("white" to "Bílá", "status" to "Podle stavu"), { cfg.batPctColor }) { k -> cfg = cfg.copy(batPctColor = k); refreshPreview() })
+addView(switchRow("Tučné písmo (%)", cfg.batPctBold) { ch -> cfg = cfg.copy(batPctBold = ch); refreshPreview() })
+addView(slider("Velikost %", cfg.batPctScale, 80, 130, "%") { v -> cfg = cfg.copy(batPctScale = v); refreshPreview() })
+addView(lbl("Indikátor telefonu"))
+addView(chips(listOf("segments" to "Segmenty", "bar" to "Lišta", "fill" to "Plná pilulka"), { cfg.phoneStyle }) { k -> cfg = cfg.copy(phoneStyle = k); refreshPreview() })
+addView(lbl("Předpověď (1 další den)"))
+addView(chips(listOf("clean" to "Čistý řádek", "pill" to "Pilulka"), { cfg.forecastStyle }) { k -> cfg = cfg.copy(forecastStyle = k); refreshPreview() })
+addView(lbl("Styl YT Music"))
+addView(chips(listOf("pills" to "Pilulky", "icons" to "Kulaté ikony"), { cfg.ytStyle }) { k -> cfg = cfg.copy(ytStyle = k); refreshPreview() })
+addView(switchRow("Sluchátka (Samsung Wearable)", cfg.showBuds) { ch -> cfg = cfg.copy(showBuds = ch); refreshPreview() })
+addView(switchRow("Hodinky (Samsung Health)", cfg.showWatch) { ch -> cfg = cfg.copy(showWatch = ch); refreshPreview() })
+})
+​val cityIn = input(cfg.cityName, "Hodonín")
+val budsIn = input(if (cfg.manualBudsBat >= 0) cfg.manualBudsBat.toString() else "", "-1 = auto", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
+val watchIn = input(if (cfg.manualWatchBat >= 0) cfg.manualWatchBat.toString() else "", "-1 = auto", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
+​body.addView(card().apply {
+addView(title("Počasí & Ruční baterie"))
+addView(lbl("Text pod teplotou"))
+addView(chips(listOf("full" to "Město · den datum", "day" to "Město · den", "short" to "Město · ne 20.12.", "city" to "Jen město"), { cfg.citySubFormat }) { k -> cfg = cfg.copy(citySubFormat = k); refreshPreview() })
+addView(lbl("Kliknutí na počasí otevře"))
+addView(chips(listOf("google" to "Google", "samsung" to "Samsung", "windy" to "Windy", "yr" to "Yr.no", "aladin" to "Aladin"), { cfg.weatherApp }) { k -> cfg = cfg.copy(weatherApp = k) })
+addView(lbl("Město"))
+addView(cityIn)
+addView(lbl("Ruční % sluchátek (prázdné = auto BT)"))
+addView(budsIn)
+addView(lbl("Ruční % hodinek (prázdné = auto BT)"))
+addView(watchIn)
+})
+​body.addView(actionBtn("Uložit a aktualizovat widget", "#47B5CC", "#061824") {
+cfg = cfg.copy(
+cityName = cityIn.text.toString().trim().ifEmpty { cfg.cityName },
+manualBudsBat = budsIn.text.toString().trim().toIntOrNull()?.takeIf { it in 0..100 } ?: -1,
+manualWatchBat = watchIn.text.toString().trim().toIntOrNull()?.takeIf { it in 0..100 } ?: -1
+)
+WidgetPrefs.saveConfig(this, cfg)
+WeatherWorker.schedulePeriodic(this)
+WeatherWorker.refreshNow(this)
+WeatherBatteryWidget.updateAllWidgets(this)
+if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+Toast.makeText(this, "Uloženo!", Toast.LENGTH_SHORT).show()
+finish()
+})
+​scroll.addView(body); root.addView(scroll); setContentView(root)
+}
+​private fun chips(items: List<Pair<String, String>>, sel: () -> String, onPick: (String) -> Unit) = HorizontalScrollView(this).apply {
+isHorizontalScrollBarEnabled = false
+val row = LinearLayout(this@ConfigActivity).apply { orientation = LinearLayout.HORIZONTAL }
+val btns = mutableListOf<Pair<String, TextView>>()
+fun style() { val cur = sel(); btns.forEach { (k, tv) -> val a = k == cur; tv.setTextColor(if (a) Color.WHITE else Color.parseColor("#CBD5E1")); tv.typeface = if (a) Typeface.DEFAULT_BOLD else Typeface.DEFAULT; tv.background = GradientDrawable().apply { setColor(if (a) Color.parseColor("#3347B5CC") else Color.parseColor("#0FFFFFFF")); cornerRadius = dp(12).toFloat(); setStroke(dp(1), if (a) Color.parseColor("#AA47B5CC") else Color.parseColor("#1FFFFFFF")) } } }
+items.forEach { (k, t) -> val tv = TextView(this@ConfigActivity).apply { text = t; textSize = 11.5f; setPadding(dp(12), dp(8), dp(12), dp(8)); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6) }; setOnClickListener { onPick(k); style() } }; btns.add(k to tv); row.addView(tv) }
+style(); addView(row)
+}
+​private fun slider(t: String, init: Int, minV: Int, maxV: Int, unit: String, onCh: (Int) -> Unit) = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(2))
+val valTv = TextView(this@ConfigActivity).apply { text = "$init $unit"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) }
+addView(LinearLayout(this@ConfigActivity).apply { orientation = LinearLayout.HORIZONTAL; addView(TextView(this@ConfigActivity).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#DCE6EE")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }); addView(valTv) })
+addView(SeekBar(this@ConfigActivity).apply { max = maxV - minV; progress = (init - minV).coerceIn(0, max); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { val v = p + minV; valTv.text = "$v $unit"; if (u) onCh(v) }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) })
+}
+​private fun switchRow(t: String, init: Boolean, onT: (Boolean) -> Unit) = LinearLayout(this).apply {
+orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(4))
+addView(TextView(this@ConfigActivity).apply { text = t; textSize = 12.5f; setTextColor(Color.parseColor("#E2E8F0")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+addView(Switch(this@ConfigActivity).apply { isChecked = init; setOnCheckedChangeListener { _, ch -> onT(ch) } })
+}
+​private fun input(v: String, h: String, type: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
+setText(v); hint = h; inputType = type; textSize = 12.5f; setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#64748B"))
+setPadding(dp(12), dp(9), dp(12), dp(9))
+background = GradientDrawable().apply { setColor(Color.parseColor("#55000000")); cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.parseColor("#2AFFFFFF")) }
+}
+​private fun actionBtn(t: String, bg: String, fg: String = "#FFFFFF", onCl: () -> Unit) = TextView(this).apply {
+text = t; textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor(fg)); setPadding(dp(14), dp(13), dp(14), dp(13))
+background = GradientDrawable().apply { setColor(Color.parseColor(bg)); cornerRadius = dp(14).toFloat() }
+layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+setOnClickListener { onCl() }
+}
+}
+EOF
+​- name: Nastavení Java 17 (Temurin)
+uses: actions/setup-java@v4
+with:
+distribution: 'temurin'
+java-version: '17'
+​- name: Kontrola Android SDK 34 a licencí
+run: |
+SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+if [ -x "$SDKMGR" ]; then
+yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+"$SDKMGR" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+fi
+​- name: Nastavení Gradle 8.7
+uses: gradle/actions/setup-gradle@v4
+with:
+gradle-version: '8.7'
+​- name: Sestavení Debug APK
+run: gradle assembleDebug --no-daemon --stacktrace
+​- name: Nahrání výsledného APK jako Artifact
+uses: actions/upload-artifact@v4
+with:
+name: OneUI-WeatherBattery-Widget-APK
+path: app/build/outputs/apk/debug/app-debug.apk
+retention-days: 30
+​KONEC-SOUBORU
