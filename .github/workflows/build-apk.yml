@@ -7,8 +7,1445 @@ workflow_dispatch:
 build:
 runs-on: ubuntu-latest
 steps:
-- name: Kontrola repozitare
-uses: actions/checkout@v4
+- name: Priprava projektu v2.0
+run: |
+set -e
+mkdir -p app/src/main/java/cz/oneui/weatherbattery
+mkdir -p app/src/main/res/layout
+mkdir -p app/src/main/res/drawable
+mkdir -p app/src/main/res/mipmap-anydpi-v26
+mkdir -p app/src/main/res/values
+mkdir -p app/src/main/res/xml
+​cat <<'EOF' > settings.gradle.kts
+pluginManagement {
+repositories {
+google()
+mavenCentral()
+gradlePluginPortal()
+}
+}
+dependencyResolutionManagement {
+repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+repositories {
+google()
+mavenCentral()
+}
+}
+rootProject.name = "OneUiWeatherBatteryWidget"
+include(":app")
+EOF
+​cat <<'EOF' > build.gradle.kts
+plugins {
+id("com.android.application") version "8.5.2" apply false
+id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+}
+EOF
+​cat <<'EOF' > gradle.properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+EOF
+​cat <<'EOF' > app/proguard-rules.pro
+-keep class cz.oneui.weatherbattery.WeatherBatteryWidget { *; }
+-keep class cz.oneui.weatherbattery.WeatherWorker { *; }
+EOF
+​cat <<'EOF' > app/build.gradle.kts
+plugins {
+id("com.android.application")
+id("org.jetbrains.kotlin.android")
+}
+​android {
+namespace = "cz.oneui.weatherbattery"
+compileSdk = 34
+​defaultConfig {
+applicationId = "cz.oneui.weatherbattery"
+minSdk = 26
+targetSdk = 34
+versionCode = 2
+versionName = "2.0.0"
+}
+​buildTypes {
+release {
+isMinifyEnabled = false
+proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+}
+}
+compileOptions {
+sourceCompatibility = JavaVersion.VERSION_17
+targetCompatibility = JavaVersion.VERSION_17
+}
+kotlinOptions {
+jvmTarget = "17"
+}
+}
+​dependencies {
+implementation("androidx.core:core-ktx:1.13.1")
+implementation("androidx.appcompat:appcompat:1.7.0")
+implementation("androidx.work:work-runtime-ktx:2.9.1")
+implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+EOF
+​cat <<'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+​<queries>
+<package android:name="com.samsung.android.app.watchmanager" />
+<package android:name="com.sec.android.app.shealth" />
+<package android:name="com.google.android.apps.youtube.music" />
+<package android:name="com.sec.android.daemonapp" />
+<package android:name="com.google.android.googlequicksearchbox" />
+<package android:name="com.windyty.android" />
+<package android:name="no.nrk.yr" />
+<package android:name="cz.chmi.aladin" />
+<intent>
+<action android:name="android.intent.action.VIEW" />
+<data android:scheme="https" />
+</intent>
+</queries>
+​<application
+android:allowBackup="true"
+android:icon="@mipmap/ic_launcher"
+android:label="@string/app_name"
+android:roundIcon="@mipmap/ic_launcher"
+android:supportsRtl="true"
+android:theme="@style/Theme.OneUiWidget">
+<activity
+android:name=".ConfigActivity"
+android:exported="true"
+android:windowSoftInputMode="adjustResize">
+<intent-filter>
+<action android:name="android.intent.action.MAIN" />
+<category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+<intent-filter>
+<action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+</intent-filter>
+</activity>
+​<receiver
+android:name=".WeatherBatteryWidget"
+android:exported="true"
+android:label="@string/widget_name">
+<intent-filter>
+<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+<action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
+<action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
+<action android:name="cz.oneui.weatherbattery.UPDATE_BATTERY" />
+<action android:name="cz.oneui.weatherbattery.REFRESH" />
+</intent-filter>
+<meta-data
+android:name="android.appwidget.provider"
+android:resource="@xml/weather_battery_widget_info" />
+</receiver>
+</application>
+</manifest>
+EOF
+​cat <<'EOF' > app/src/main/res/xml/weather_battery_widget_info.xml
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+android:configure="cz.oneui.weatherbattery.ConfigActivity"
+android:description="@string/widget_desc"
+android:initialLayout="@layout/widget_weather_battery_tall"
+android:maxResizeHeight="720dp"
+android:maxResizeWidth="340dp"
+android:minHeight="180dp"
+android:minResizeHeight="110dp"
+android:minResizeWidth="110dp"
+android:minWidth="110dp"
+android:resizeMode="horizontal|vertical"
+android:targetCellHeight="3"
+android:targetCellWidth="2"
+android:updatePeriodMillis="1800000"
+android:widgetCategory="home_screen"
+android:widgetFeatures="reconfigurable" />
+EOF
+​cat <<'EOF' > app/src/main/res/layout/widget_weather_battery.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:id="@+id/widget_root"
+android:layout_width="match_parent"
+android:layout_height="match_parent">
+​<ImageView
+android:id="@+id/img_bg"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:contentDescription="@null"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_weather"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="46"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_weather"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="54"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_phone_bat"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="29"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_phone_bat"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:id="@+id/row_acc"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="27"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_buds"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_buds"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_watch"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_watch"
+android:scaleType="fitXY" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="44"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_yt_music"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_music"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_yt_podcasts"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_podcasts"
+android:scaleType="fitXY" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+EOF
+​cat <<'EOF' > app/src/main/res/layout/widget_weather_battery_tall.xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:id="@+id/widget_root"
+android:layout_width="match_parent"
+android:layout_height="match_parent">
+​<ImageView
+android:id="@+id/img_bg"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:contentDescription="@null"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:orientation="vertical">
+​<ImageView
+android:id="@+id/img_weather"
+android:layout_width="match_parent"
+android:layout_height="128dp"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_weather"
+android:scaleType="fitXY" />
+​<FrameLayout
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_weight="1" />
+​<ImageView
+android:id="@+id/img_phone_bat"
+android:layout_width="match_parent"
+android:layout_height="52dp"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_phone_bat"
+android:scaleType="fitXY" />
+​<LinearLayout
+android:id="@+id/row_acc"
+android:layout_width="match_parent"
+android:layout_height="50dp"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_buds"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_buds"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_watch"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_watch"
+android:scaleType="fitXY" />
+</LinearLayout>
+​<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="76dp"
+android:orientation="horizontal">
+<ImageView
+android:id="@+id/img_yt_music"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_music"
+android:scaleType="fitXY" />
+<ImageView
+android:id="@+id/img_yt_podcasts"
+android:layout_width="0dp"
+android:layout_height="match_parent"
+android:layout_weight="1"
+android:background="@drawable/ripple_slot"
+android:contentDescription="@string/cd_yt_podcasts"
+android:scaleType="fitXY" />
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ripple_slot.xml
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+android:color="#2EFFFFFF">
+<item android:id="@android:id/mask">
+<shape android:shape="rectangle">
+<solid android:color="#FFFFFF" />
+<corners android:radius="14dp" />
+</shape>
+</item>
+</ripple>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ic_launcher_bg.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<path android:fillColor="#0B2333" android:pathData="M0,0h108v108h-108z" />
+</vector>
+EOF
+​cat <<'EOF' > app/src/main/res/drawable/ic_launcher_fg.xml
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<path
+android:fillColor="#00000000"
+android:pathData="M34,54 A14,14 0 0,1 60,46 A10,10 0 0,1 74,56 A9,9 0 0,1 65,65 L37,65 A10,10 0 0,1 34,54 Z"
+android:strokeColor="#47B5CC"
+android:strokeLineCap="round"
+android:strokeLineJoin="round"
+android:strokeWidth="4.2" />
+<path
+android:fillColor="#6EB99B"
+android:pathData="M34,74 L74,74 A4,4 0 0,1 78,78 A4,4 0 0,1 74,82 L34,82 A4,4 0 0,1 30,78 A4,4 0 0,1 34,74 Z" />
+</vector>
+EOF
+​cat <<'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+<background android:drawable="@drawable/ic_launcher_bg" />
+<foreground android:drawable="@drawable/ic_launcher_fg" />
+</adaptive-icon>
+EOF
+​cat <<'EOF' > app/src/main/res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="app_name">One UI Widget</string>
+<string name="widget_name">Počasí, Baterie & YT Music (2×3)</string>
+<string name="widget_desc">Widget 2×3 ladící s kalendářem One UI: počasí + 1 den, baterie telefonu/sluchátek/hodinek a velká tlačítka YT Music.</string>
+<string name="cd_weather">Otevřít aplikaci počasí</string>
+<string name="cd_phone_bat">Otevřít nastavení widgetu</string>
+<string name="cd_buds">Otevřít Samsung Wearable</string>
+<string name="cd_watch">Otevřít Samsung Health</string>
+<string name="cd_yt_music">Otevřít Uloženou hudbu v YouTube Music</string>
+<string name="cd_yt_podcasts">Otevřít Nové podcasty v YouTube Music</string>
+</resources>
+EOF
+​cat <<'EOF' > app/src/main/res/values/themes.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<style name="Theme.OneUiWidget" parent="Theme.AppCompat.NoActionBar">
+<item name="android:windowBackground">#071018</item>
+<item name="android:statusBarColor">#071018</item>
+<item name="android:navigationBarColor">#071018</item>
+<item name="colorAccent">#47B5CC</item>
+</style>
+</resources>
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WidgetPrefs.kt
+package cz.oneui.weatherbattery
+​import android.content.Context
+import android.graphics.Color
+​data class WidgetConfig(
+val theme: String = "oneui",
+val bgStyle: String = "glass",
+val bgColor: String = "#0B2333",
+val opacity: Int = 93,
+val radiusAuto: Boolean = true,
+val radius: Int = 30,
+val innerShape: String = "pill",
+val borderWidth: Float = 1f,
+val borderOpacity: Int = 20,
+val borderColor: String = "#78B4D2",
+val showDivider: Boolean = true,
+val accentColor: String = "#47B5CC",
+val batTheme: String = "muted",
+val batPctColor: String = "white",
+val batPctBold: Boolean = true,
+val batPctScale: Int = 100,
+val ytTheme: String = "red",
+val tempScale: Int = 100,
+val paddingScale: Int = 100,
+val showUnitC: Boolean = false,
+val forecastStyle: String = "clean",
+val phoneStyle: String = "segments",
+val ytStyle: String = "pills",
+val showBuds: Boolean = true,
+val showWatch: Boolean = true,
+val citySubFormat: String = "full",
+val weatherApp: String = "google",
+val cityName: String = "Hodonín",
+val lat: Double = 48.8489,
+val lon: Double = 17.1324,
+val useGps: Boolean = false,
+val ytMusicUrl: String = "https://music.youtube.com/library",
+val ytPodcastsUrl: String = "https://music.youtube.com/podcasts",
+val manualBudsBat: Int = -1,
+val manualWatchBat: Int = -1
+)
+​data class WidgetData(
+val curTemp: Int = 10,
+val curCode: Int = 3,
+val city: String = "Hodonín",
+val day1Name: String = "Pondělí",
+val day1Code: Int = 61,
+val day1Max: Int = 10,
+val day1Min: Int = 5,
+val lastWeatherMs: Long = 0L,
+val phoneBat: Int = 28,
+val phoneCharging: Boolean = false,
+val budsBat: Int = -1,
+val watchBat: Int = -1
+)
+​object WidgetPrefs {
+private const val PREFS = "oneui_weather_battery_prefs"
+​fun parseColorSafe(hex: String, fallback: Int): Int {
+return try {
+Color.parseColor(if (hex.startsWith("#")) hex else "#$hex")
+} catch (_: Exception) {
+fallback
+}
+}
+​fun applyTheme(current: WidgetConfig, key: String): WidgetConfig {
+return when (key) {
+"amoled" -> current.copy(theme = key, bgStyle = "solid", bgColor = "#000000", opacity = 98, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 24, borderColor = "#FFFFFF", showDivider = true, accentColor = "#47B5CC", batTheme = "vivid", ytTheme = "red")
+"frost" -> current.copy(theme = key, bgStyle = "clear", bgColor = "#1E3446", opacity = 44, radiusAuto = false, radius = 32, innerShape = "pill", borderWidth = 1f, borderOpacity = 36, borderColor = "#FFFFFF", showDivider = true, accentColor = "#EEF4F8", batTheme = "mono", ytTheme = "mono")
+"slate" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#141923", opacity = 92, radiusAuto = false, radius = 22, innerShape = "rounded", borderWidth = 1.5f, borderOpacity = 34, borderColor = "#9B85CF", showDivider = true, accentColor = "#9B85CF", batTheme = "muted", ytTheme = "muted")
+"sunset" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#231A24", opacity = 90, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 34, borderColor = "#D9855E", showDivider = true, accentColor = "#D4AF6A", batTheme = "muted", ytTheme = "accent")
+"forest" -> current.copy(theme = key, bgStyle = "gradient", bgColor = "#0E2421", opacity = 92, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 28, borderColor = "#6EB99B", showDivider = true, accentColor = "#6EB99B", batTheme = "accent", ytTheme = "muted")
+else -> current.copy(theme = "oneui", bgStyle = "glass", bgColor = "#0B2333", opacity = 93, radiusAuto = true, radius = 30, innerShape = "pill", borderWidth = 1f, borderOpacity = 20, borderColor = "#78B4D2", showDivider = true, accentColor = "#47B5CC", batTheme = "muted", ytTheme = "red")
+}
+}
+​fun loadConfig(ctx: Context): WidgetConfig {
+val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+val d = WidgetConfig()
+return WidgetConfig(
+theme = p.getString("theme", d.theme) ?: d.theme,
+bgStyle = p.getString("bgStyle", d.bgStyle) ?: d.bgStyle,
+bgColor = p.getString("bgColor", d.bgColor) ?: d.bgColor,
+opacity = p.getInt("opacity", d.opacity),
+radiusAuto = p.getBoolean("radiusAuto", d.radiusAuto),
+radius = p.getInt("radius", d.radius),
+innerShape = p.getString("innerShape", d.innerShape) ?: d.innerShape,
+borderWidth = p.getFloat("borderWidth", d.borderWidth),
+borderOpacity = p.getInt("borderOpacity", d.borderOpacity),
+borderColor = p.getString("borderColor", d.borderColor) ?: d.borderColor,
+showDivider = p.getBoolean("showDivider", d.showDivider),
+accentColor = p.getString("accentColor", d.accentColor) ?: d.accentColor,
+batTheme = p.getString("batTheme", d.batTheme) ?: d.batTheme,
+batPctColor = p.getString("batPctColor", d.batPctColor) ?: d.batPctColor,
+batPctBold = p.getBoolean("batPctBold", d.batPctBold),
+batPctScale = p.getInt("batPctScale", d.batPctScale),
+ytTheme = p.getString("ytTheme", d.ytTheme) ?: d.ytTheme,
+tempScale = p.getInt("tempScale", d.tempScale),
+paddingScale = p.getInt("paddingScale", d.paddingScale),
+showUnitC = p.getBoolean("showUnitC", d.showUnitC),
+forecastStyle = p.getString("forecastStyle", d.forecastStyle) ?: d.forecastStyle,
+phoneStyle = p.getString("phoneStyle", d.phoneStyle) ?: d.phoneStyle,
+ytStyle = p.getString("ytStyle", d.ytStyle) ?: d.ytStyle,
+showBuds = p.getBoolean("showBuds", d.showBuds),
+showWatch = p.getBoolean("showWatch", d.showWatch),
+citySubFormat = p.getString("citySubFormat", d.citySubFormat) ?: d.citySubFormat,
+weatherApp = p.getString("weatherApp", d.weatherApp) ?: d.weatherApp,
+cityName = p.getString("cityName", d.cityName) ?: d.cityName,
+lat = Double.fromBits(p.getLong("latBits", d.lat.toBits())),
+lon = Double.fromBits(p.getLong("lonBits", d.lon.toBits())),
+useGps = p.getBoolean("useGps", d.useGps),
+ytMusicUrl = p.getString("ytMusicUrl", d.ytMusicUrl) ?: d.ytMusicUrl,
+ytPodcastsUrl = p.getString("ytPodcastsUrl", d.ytPodcastsUrl) ?: d.ytPodcastsUrl,
+manualBudsBat = p.getInt("manualBudsBat", d.manualBudsBat),
+manualWatchBat = p.getInt("manualWatchBat", d.manualWatchBat)
+)
+}
+​fun saveConfig(ctx: Context, c: WidgetConfig) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putString("theme", c.theme)
+.putString("bgStyle", c.bgStyle)
+.putString("bgColor", c.bgColor)
+.putInt("opacity", c.opacity)
+.putBoolean("radiusAuto", c.radiusAuto)
+.putInt("radius", c.radius)
+.putString("innerShape", c.innerShape)
+.putFloat("borderWidth", c.borderWidth)
+.putInt("borderOpacity", c.borderOpacity)
+.putString("borderColor", c.borderColor)
+.putBoolean("showDivider", c.showDivider)
+.putString("accentColor", c.accentColor)
+.putString("batTheme", c.batTheme)
+.putString("batPctColor", c.batPctColor)
+.putBoolean("batPctBold", c.batPctBold)
+.putInt("batPctScale", c.batPctScale)
+.putString("ytTheme", c.ytTheme)
+.putInt("tempScale", c.tempScale)
+.putInt("paddingScale", c.paddingScale)
+.putBoolean("showUnitC", c.showUnitC)
+.putString("forecastStyle", c.forecastStyle)
+.putString("phoneStyle", c.phoneStyle)
+.putString("ytStyle", c.ytStyle)
+.putBoolean("showBuds", c.showBuds)
+.putBoolean("showWatch", c.showWatch)
+.putString("citySubFormat", c.citySubFormat)
+.putString("weatherApp", c.weatherApp)
+.putString("cityName", c.cityName)
+.putLong("latBits", c.lat.toBits())
+.putLong("lonBits", c.lon.toBits())
+.putBoolean("useGps", c.useGps)
+.putString("ytMusicUrl", c.ytMusicUrl)
+.putString("ytPodcastsUrl", c.ytPodcastsUrl)
+.putInt("manualBudsBat", c.manualBudsBat)
+.putInt("manualWatchBat", c.manualWatchBat)
+.apply()
+}
+​fun loadData(ctx: Context): WidgetData {
+val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+val cfg = loadConfig(ctx)
+return WidgetData(
+curTemp = p.getInt("curTemp", 10),
+curCode = p.getInt("curCode", 3),
+city = p.getString("cachedCity", cfg.cityName) ?: cfg.cityName,
+day1Name = p.getString("day1Name", "Pondělí") ?: "Pondělí",
+day1Code = p.getInt("day1Code", 61),
+day1Max = p.getInt("day1Max", 10),
+day1Min = p.getInt("day1Min", 5),
+lastWeatherMs = p.getLong("lastWeatherMs", 0L),
+phoneBat = p.getInt("phoneBat", 28),
+phoneCharging = p.getBoolean("phoneCharging", false),
+budsBat = p.getInt("budsBat", -1),
+watchBat = p.getInt("watchBat", -1)
+)
+}
+​fun saveWeather(
+ctx: Context, curTemp: Int, curCode: Int, city: String,
+d1Name: String, d1Code: Int, d1Max: Int, d1Min: Int
+) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putInt("curTemp", curTemp)
+.putInt("curCode", curCode)
+.putString("cachedCity", city)
+.putString("day1Name", d1Name)
+.putInt("day1Code", d1Code)
+.putInt("day1Max", d1Max)
+.putInt("day1Min", d1Min)
+.putLong("lastWeatherMs", System.currentTimeMillis())
+.apply()
+}
+​fun saveAccessoryBattery(ctx: Context, buds: Int? = null, watch: Int? = null) {
+val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+if (buds != null && buds in 0..100) e.putInt("budsBat", buds)
+if (watch != null && watch in 0..100) e.putInt("watchBat", watch)
+e.apply()
+}
+​fun savePhoneBattery(ctx: Context, level: Int, charging: Boolean) {
+ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putInt("phoneBat", level.coerceIn(0, 100))
+.putBoolean("phoneCharging", charging)
+.apply()
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/DataFetcher.kt
+package cz.oneui.weatherbattery
+​import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.LocationManager
+import android.os.BatteryManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.roundToInt
+​data class GeoResult(val name: String, val lat: Double, val lon: Double)
+​object DataFetcher {
+fun wmoToLabel(code: Int): String = when (code) {
+0 -> "Jasno"
+1, 2 -> "Polojasno"
+3, 45, 48 -> "Zataženo"
+in 51..67, in 80..82, in 95..99 -> "Déšť"
+in 71..77, in 85..86 -> "Sníh"
+else -> "Oblačno"
+}
+​fun wmoToKind(code: Int): String = when (code) {
+0 -> "sun"
+1, 2 -> "partly"
+3, 45, 48 -> "cloud"
+in 71..77, in 85..86 -> "snow"
+else -> "rain"
+}
+​fun formatCitySubtitle(city: String, format: String): String {
+val today = LocalDate.now()
+val fullDay = when (today.dayOfWeek) {
+DayOfWeek.MONDAY -> "pondělí"
+DayOfWeek.TUESDAY -> "úterý"
+DayOfWeek.WEDNESDAY -> "středa"
+DayOfWeek.THURSDAY -> "čtvrtek"
+DayOfWeek.FRIDAY -> "pátek"
+DayOfWeek.SATURDAY -> "sobota"
+DayOfWeek.SUNDAY -> "neděle"
+}
+val shortDay = when (today.dayOfWeek) {
+DayOfWeek.MONDAY -> "po"
+DayOfWeek.TUESDAY -> "út"
+DayOfWeek.WEDNESDAY -> "st"
+DayOfWeek.THURSDAY -> "čt"
+DayOfWeek.FRIDAY -> "pá"
+DayOfWeek.SATURDAY -> "so"
+DayOfWeek.SUNDAY -> "ne"
+}
+val dateStr = "${today.dayOfMonth}. ${today.monthValue}."
+return when (format) {
+"city" -> city
+"day" -> "$city $fullDay"
+"short" -> "$city $shortDay $dateStr"
+else -> "$city · $fullDay $dateStr"
+}
+}
+​private fun dayToCzechFull(isoDate: String): String {
+return try {
+when (LocalDate.parse(isoDate).dayOfWeek) {
+DayOfWeek.MONDAY -> "Pondělí"
+DayOfWeek.TUESDAY -> "Úterý"
+DayOfWeek.WEDNESDAY -> "Středa"
+DayOfWeek.THURSDAY -> "Čtvrtek"
+DayOfWeek.FRIDAY -> "Pátek"
+DayOfWeek.SATURDAY -> "Sobota"
+DayOfWeek.SUNDAY -> "Neděle"
+}
+} catch (_: Exception) {
+"Pondělí"
+}
+}
+​fun readPhoneBattery(ctx: Context): Pair<Int, Boolean> {
+return try {
+val intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+val pct = if (level >= 0 && scale > 0) ((level * 100f) / scale).roundToInt().coerceIn(0, 100) else 28
+WidgetPrefs.savePhoneBattery(ctx, pct, charging)
+pct to charging
+} catch (_: Exception) {
+val d = WidgetPrefs.loadData(ctx)
+d.phoneBat to d.phoneCharging
+}
+}
+​@SuppressLint("MissingPermission")
+fun readBluetoothBatteries(ctx: Context) {
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+}
+try {
+val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+if (!adapter.isEnabled) return
+var foundBuds: Int? = null
+var foundWatch: Int? = null
+for (device in adapter.bondedDevices ?: emptySet()) {
+val level = try {
+(device.javaClass.getMethod("getBatteryLevel").invoke(device) as? Int)?.takeIf { it in 0..100 }
+} catch (: Exception) { null } ?: continue
+val n = try { (device.name ?: "").lowercase(Locale.ROOT) } catch (: SecurityException) { "" }
+if (isWatchDeviceName(n) && foundWatch == null) foundWatch = level
+else if (listOf("bud", "pod", "ear", "head", "sony", "wh-", "wf-", "jabra", "sound", "freebuds", "air").any { n.contains(it) } && foundBuds == null) foundBuds = level
+}
+if (foundBuds != null || foundWatch != null) WidgetPrefs.saveAccessoryBattery(ctx, foundBuds, foundWatch)
+} catch (_: Exception) {}
+}
+​fun isWatchDeviceName(name: String?): Boolean {
+val n = (name ?: "").lowercase(Locale.ROOT)
+return listOf("watch", "gear", "wear", "fit", "band").any { n.contains(it) }
+}
+​@SuppressLint("MissingPermission")
+@Suppress("DEPRECATION")
+private fun resolveLocation(ctx: Context, cfg: WidgetConfig): Triple<Double, Double, String> {
+if (!cfg.useGps || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+return Triple(cfg.lat, cfg.lon, cfg.cityName)
+}
+return try {
+val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+val loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+?: lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
+?: lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+?: return Triple(cfg.lat, cfg.lon, cfg.cityName)
+val city = try {
+Geocoder(ctx, Locale("cs", "CZ")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.locality ?: cfg.cityName
+} catch (: Exception) { cfg.cityName }
+Triple(loc.latitude, loc.longitude, city)
+} catch (: Exception) { Triple(cfg.lat, cfg.lon, cfg.cityName) }
+}
+​fun fetchWeather(ctx: Context): Boolean {
+return try {
+val cfg = WidgetPrefs.loadConfig(ctx)
+val (lat, lon, city) = resolveLocation(ctx, cfg)
+val urlStr = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2"
+val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+conn.disconnect()
+val cur = json.getJSONObject("current")
+val daily = json.getJSONObject("daily")
+WidgetPrefs.saveWeather(
+ctx,
+cur.getDouble("temperature_2m").roundToInt(),
+cur.getInt("weather_code"),
+city,
+dayToCzechFull(daily.getJSONArray("time").getString(1)),
+daily.getJSONArray("weather_code").getInt(1),
+daily.getJSONArray("temperature_2m_max").getDouble(1).roundToInt(),
+daily.getJSONArray("temperature_2m_min").getDouble(1).roundToInt()
+)
+true
+} catch (_: Exception) { false }
+}
+​fun geocodeCity(query: String): GeoResult? {
+return try {
+val urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(query.trim(), "UTF-8")}&count=1&language=cs&format=json"
+val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
+val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+conn.disconnect()
+val arr = json.optJSONArray("results") ?: return null
+if (arr.length() == 0) return null
+val first = arr.getJSONObject(0)
+GeoResult(first.getString("name"), first.getDouble("latitude"), first.getDouble("longitude"))
+} catch (_: Exception) { null }
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WidgetRenderer.kt
+package cz.oneui.weatherbattery
+​import android.graphics.*
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+​data class BatPalette(val color: Int, val border: Int, val fill: Int, val fillStrong: Int)
+data class YtPalette(val iconBg: Int, val iconFg: Int, val border: Int, val fill: Int, val text: Int, val badgeFill: Int, val badgeTri: Int)
+​object WidgetRenderer {
+private fun withAlpha(color: Int, a01: Float): Int =
+Color.argb((a01.coerceIn(0f, 1f) * 255f).roundToInt(), Color.red(color), Color.green(color), Color.blue(color))
+​private fun shiftColor(color: Int, delta: Int): Int = Color.rgb(
+(Color.red(color) + delta).coerceIn(0, 255),
+(Color.green(color) + delta).coerceIn(0, 255),
+(Color.blue(color) + delta).coerceIn(0, 255)
+)
+​fun getBatteryPalette(pct: Int, cfg: WidgetConfig): BatPalette {
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+return when (cfg.batTheme) {
+"mono" -> BatPalette(Color.parseColor("#EEF4F8"), withAlpha(Color.WHITE, if (pct in 0..19) 0.78f else 0.36f), withAlpha(Color.WHITE, 0.08f), withAlpha(Color.WHITE, 0.24f))
+"accent" -> BatPalette(accent, withAlpha(accent, if (pct in 0..19) 0.85f else 0.56f), withAlpha(accent, 0.14f), withAlpha(accent, 0.36f))
+"vivid" -> when {
+pct >= 70 -> BatPalette(Color.parseColor("#34D399"), withAlpha(Color.parseColor("#34D399"), 0.65f), withAlpha(Color.parseColor("#10B981"), 0.16f), withAlpha(Color.parseColor("#10B981"), 0.38f))
+pct >= 40 -> BatPalette(Color.parseColor("#FBBF24"), withAlpha(Color.parseColor("#FBBF24"), 0.65f), withAlpha(Color.parseColor("#F59E0B"), 0.16f), withAlpha(Color.parseColor("#F59E0B"), 0.38f))
+pct >= 20 -> BatPalette(Color.parseColor("#FB923C"), withAlpha(Color.parseColor("#FB923C"), 0.72f), withAlpha(Color.parseColor("#F97316"), 0.18f), withAlpha(Color.parseColor("#F97316"), 0.42f))
+pct >= 0 -> BatPalette(Color.parseColor("#F87171"), withAlpha(Color.parseColor("#F87171"), 0.82f), withAlpha(Color.parseColor("#EF4444"), 0.22f), withAlpha(Color.parseColor("#EF4444"), 0.45f))
+else -> BatPalette(Color.parseColor("#94A3B8"), withAlpha(Color.WHITE, 0.24f), withAlpha(Color.WHITE, 0.06f), withAlpha(Color.WHITE, 0.12f))
+}
+else -> when {
+pct >= 70 -> BatPalette(Color.parseColor("#6EB99B"), withAlpha(Color.parseColor("#6EB99B"), 0.58f), withAlpha(Color.parseColor("#3D8B6E"), 0.16f), withAlpha(Color.parseColor("#3D8B6E"), 0.36f))
+pct >= 40 -> BatPalette(Color.parseColor("#D4AF6A"), withAlpha(Color.parseColor("#D4AF6A"), 0.58f), withAlpha(Color.parseColor("#B0873E"), 0.16f), withAlpha(Color.parseColor("#B0873E"), 0.36f))
+pct >= 20 -> BatPalette(Color.parseColor("#D9855E"), withAlpha(Color.parseColor("#D9855E"), 0.65f), withAlpha(Color.parseColor("#B5613B"), 0.18f), withAlpha(Color.parseColor("#B5613B"), 0.40f))
+pct >= 0 -> BatPalette(Color.parseColor("#D46669"), withAlpha(Color.parseColor("#D46669"), 0.76f), withAlpha(Color.parseColor("#A93F42"), 0.22f), withAlpha(Color.parseColor("#A93F42"), 0.44f))
+else -> BatPalette(Color.parseColor("#94A3B8"), withAlpha(Color.WHITE, 0.24f), withAlpha(Color.WHITE, 0.06f), withAlpha(Color.WHITE, 0.12f))
+}
+}
+}
+​private fun getYtPalette(cfg: WidgetConfig): YtPalette {
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+return when (cfg.ytTheme) {
+"muted" -> { val c = Color.parseColor("#B85A5E"); YtPalette(withAlpha(c, 0.85f), Color.WHITE, withAlpha(c, 0.62f), withAlpha(c, 0.18f), Color.parseColor("#EFC5C7"), c, Color.WHITE) }
+"accent" -> { val d = Color.parseColor("#0B2333"); YtPalette(withAlpha(accent, 0.88f), d, withAlpha(accent, 0.62f), withAlpha(accent, 0.18f), accent, accent, d) }
+"mono" -> { val w = Color.parseColor("#EEF4F8"); YtPalette(withAlpha(w, 0.20f), w, withAlpha(w, 0.42f), withAlpha(Color.WHITE, 0.10f), w, w, Color.parseColor("#0B2333")) }
+else -> { val r = Color.parseColor("#E5484D"); YtPalette(withAlpha(r, 0.88f), Color.WHITE, withAlpha(r, 0.65f), withAlpha(r, 0.20f), Color.parseColor("#F4A6A9"), r, Color.WHITE) }
+}
+}
+​private fun innerRadius(cfg: WidgetConfig, boxH: Float, dp: Float): Float = when (cfg.innerShape) {
+"square" -> 5f * dp
+"rounded" -> 12f * dp
+else -> boxH / 2f
+}
+​private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
+if (maxWidth <= 4f || paint.measureText(text) <= maxWidth) return text
+var end = text.length
+while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
+return text.substring(0, end).trimEnd() + "…"
+}
+​private fun basePaint(color: Int, sizePx: Float, bold: Boolean = false): Paint =
+Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+this.color = color
+textSize = sizePx
+typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+}
+​fun renderBackground(w: Int, h: Int, cfg: WidgetConfig, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val bgBase = WidgetPrefs.parseColorSafe(cfg.bgColor, Color.parseColor("#0B2333"))
+val alpha = (cfg.opacity.coerceIn(25, 100)) / 100f
+val strokePx = cfg.borderWidth * dp
+val rect = RectF(strokePx / 2f, strokePx / 2f, bw - strokePx / 2f, bh - strokePx / 2f)
+val rad = (if (cfg.radiusAuto) (if (isCompact) 26f else 32f) else cfg.radius.toFloat()) * dp
+​val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+style = Paint.Style.FILL
+shader = when (cfg.bgStyle) {
+"gradient" -> LinearGradient(0f, 0f, bw * 0.8f, bh.toFloat(), intArrayOf(withAlpha(shiftColor(bgBase, 26), alpha), withAlpha(bgBase, alpha), withAlpha(shiftColor(bgBase, -12), min(1f, alpha + 0.04f))), floatArrayOf(0f, 0.54f, 1f), Shader.TileMode.CLAMP)
+"clear" -> { val a = min(alpha, 0.45f); LinearGradient(0f, 0f, 0f, bh.toFloat(), intArrayOf(withAlpha(shiftColor(bgBase, 18), a * 1.1f), withAlpha(bgBase, a * 0.9f)), null, Shader.TileMode.CLAMP) }
+else -> null
+}
+if (shader == null) color = if (cfg.bgStyle == "solid") bgBase else withAlpha(bgBase, alpha)
+}
+canvas.drawRoundRect(rect, rad, rad, fillPaint)
+if (cfg.bgStyle == "glass" || cfg.bgStyle == "clear") {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+shader = LinearGradient(0f, 0f, 0f, bh * 0.32f, intArrayOf(withAlpha(Color.WHITE, 0.06f), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+})
+}
+if (cfg.borderWidth > 0f && cfg.borderOpacity > 0) {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+style = Paint.Style.STROKE; strokeWidth = strokePx
+color = withAlpha(WidgetPrefs.parseColorSafe(cfg.borderColor, Color.parseColor("#78B4D2")), cfg.borderOpacity / 100f)
+})
+}
+return bmp
+}
+​fun renderWeather(w: Int, h: Int, cfg: WidgetConfig, data: WidgetData, dp: Float, isCompact: Boolean, isNarrow: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val padF = cfg.paddingScale / 100f
+val padX = (if (isCompact) 10f else 12f) * dp * padF
+val padTop = (if (isCompact) 12f else 18f) * dp * padF
+val accent = WidgetPrefs.parseColorSafe(cfg.accentColor, Color.parseColor("#47B5CC"))
+val scale = cfg.tempScale / 100f
+val scaleExtra = max(0f, scale - 1f)
+​val tempSp = (if (isCompact) (if (cfg.showUnitC) 36f else 44f) else (if (cfg.showUnitC) 44f else 56f)) * scale
+val tempPaint = basePaint(Color.WHITE, tempSp * dp, bold = true).apply { letterSpacing = -0.04f }
+val tempStr = "{data.curTemp}{if (cfg.showUnitC) "°C" else "°"}"
+val tempHeightApprox = tempSp * dp * (if (isCompact) 0.72f else 0.75f)
+val tempBaseline = padTop + tempHeightApprox
+canvas.drawText(tempStr, padX, tempBaseline, tempPaint)
+​val curKind = DataFetcher.wmoToKind(data.curCode)
+val curIconSize = (if (isCompact) 28f else 38f) * scale * dp
+val iconColor = if (curKind == "sun") Color.parseColor("#D4AF6A") else accent
+drawWeatherIcon(canvas, curKind, bw - padX - curIconSize / 2f, tempBaseline - 2f * dp, curIconSize, iconColor, dp)
+​val subGap = ((if (isCompact) 5f else 7f) + scaleExtra * (if (isCompact) 6f else 12f)) * dp
+val subBaseline = tempBaseline + subGap + 9f * dp
+val condLabel = DataFetcher.wmoToLabel(data.curCode)
+val condP = basePaint(withAlpha(Color.WHITE, 0.75f), (if (isCompact) 9f else 10f) * dp)
+val condW = condP.measureText(condLabel)
+canvas.drawText(condLabel, bw - padX - condW, subBaseline, condP)
+​val subP = basePaint(withAlpha(Color.WHITE, 0.88f), (if (isCompact) 9f else 10f) * dp)
+val subStr = fitText(DataFetcher.formatCitySubtitle(data.city, cfg.citySubFormat), subP, bw - padX * 2f - condW - 8f * dp)
+canvas.drawText(subStr, padX, subBaseline, subP)
+​val fcGapTop = ((if (isCompact) 8f else 15f) + scaleExtra * (if (isCompact) 10f else 18f)) * dp
+val fcY = subBaseline + fcGapTop
+val fcIconSz = (if (isCompact) 13f else 15f) * dp
+val nextKind = DataFetcher.wmoToKind(data.day1Code)
+val nextIconColor = if (nextKind == "partly" || nextKind == "sun") Color.parseColor("#D4AF6A") else accent
+​val fcPadX = if (cfg.forecastStyle == "pill") 8f * dp else 0f
+if (cfg.forecastStyle == "pill") {
+val pillRect = RectF(padX, fcY - 12f * dp, bw - padX, fcY + 8f * dp)
+val rad = if (cfg.innerShape == "square") 5f * dp else 10f * dp
+canvas.drawRoundRect(pillRect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.WHITE, 0.06f) })
+canvas.drawRoundRect(pillRect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * dp; color = withAlpha(Color.WHITE, 0.15f) })
+}
+​drawWeatherIcon(canvas, nextKind, padX + fcPadX + fcIconSz / 2f, fcY + 3f * dp, fcIconSz, nextIconColor, dp)
+val dayP = basePaint(Color.WHITE, (if (isCompact) 10.5f else 11.5f) * dp, bold = true)
+val hiP = basePaint(Color.WHITE, (if (isCompact) 11f else 13f) * dp, bold = true).apply { textAlign = Paint.Align.RIGHT }
+val loP = basePaint(withAlpha(Color.WHITE, 0.65f), (if (isCompact) 10f else 11f) * dp).apply { textAlign = Paint.Align.RIGHT }
+​val loStr = "{data.day1Min}°"
+val loW = loP.measureText(loStr)
+canvas.drawText(loStr, bw - padX - fcPadX, fcY + 2f * dp, loP)
+val sepX = bw - padX - fcPadX - loW - 4f * dp
+val sepP = basePaint(withAlpha(Color.WHITE, 0.35f), 10f * dp).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("/", sepX, fcY + 2f * dp, sepP)
+canvas.drawText("{data.day1Max}°", sepX - 7f * dp, fcY + 2f * dp, hiP)
+​val nextDesc = if (isCompact) data.day1Name else "${data.day1Name} · ${DataFetcher.wmoToLabel(data.day1Code)}"
+val maxDayW = bw - (padX + fcPadX) * 2f - fcIconSz - loW - 48f * dp
+canvas.drawText(fitText(nextDesc, dayP, maxDayW), padX + fcPadX + fcIconSz + 5f * dp, fcY + 2f * dp, dayP)
+​if (cfg.showDivider) {
+canvas.drawLine(padX, bh - 1f * dp, bw - padX, bh - 1f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.WHITE, 0.15f); strokeWidth = max(1f, 0.9f * dp) })
+}
+return bmp
+}
+​fun renderPhoneBattery(w: Int, h: Int, cfg: WidgetConfig, pct: Int, charging: Boolean, dp: Float, isCompact: Boolean, isNarrow: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val padX = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val pillH = min(bh - 4f * dp, (if (isCompact) 32f else 44f) * dp)
+val top = (bh - pillH) / 2f
+val rect = RectF(padX, top, bw - padX, top + pillH)
+val pal = getBatteryPalette(pct, cfg)
+val rad = if (cfg.innerShape == "pill") 14f * dp else innerRadius(cfg, pillH, dp)
+val pctColor = if (cfg.batPctColor == "white") Color.WHITE else pal.color
+val pctScale = cfg.batPctScale / 100f
+​canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fill })
+if (cfg.phoneStyle == "fill") {
+val clip = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
+canvas.save(); canvas.clipPath(clip)
+canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * (pct.coerceIn(0, 100) / 100f), rect.bottom, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fillStrong })
+canvas.restore()
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+val cy = rect.centerY()
+if (charging) drawBoltIcon(canvas, rect.left + 14f * dp, cy, 13f * dp, pal.color)
+else drawPhoneIcon(canvas, rect.left + 14f * dp, cy, 13f * dp, pal.color, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 11f else 12.5f) * dp, bold = true)
+canvas.drawText("Telefon", rect.left + 25f * dp, cy - (tP.fontMetrics.ascent + tP.fontMetrics.descent) / 2f, tP)
+val pP = basePaint(pctColor, (if (isCompact) 15f else 20f) * pctScale * dp, bold = cfg.batPctBold).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("$pct%", rect.right - 10f * dp, cy - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+} else {
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+val topY = rect.top + pillH * 0.38f
+if (charging) drawBoltIcon(canvas, rect.left + 13f * dp, topY, 12f * dp, pal.color)
+else drawPhoneIcon(canvas, rect.left + 13f * dp, topY, 12f * dp, pal.color, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 11f else 12.5f) * dp, bold = true)
+canvas.drawText("Telefon", rect.left + 24f * dp, topY - (tP.fontMetrics.ascent + tP.fontMetrics.descent) / 2f, tP)
+val pP = basePaint(pctColor, (if (isCompact) 14f else 19f) * pctScale * dp, bold = cfg.batPctBold).apply { textAlign = Paint.Align.RIGHT }
+canvas.drawText("$pct%", rect.right - 10f * dp, topY - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+​val barL = rect.left + 10f * dp; val barR = rect.right - 10f * dp
+val barH = (if (isCompact) 5f else 7.5f) * dp
+val barT = rect.bottom - (if (isCompact) 5f else 7f) * dp - barH
+if (cfg.phoneStyle == "bar") {
+canvas.drawRoundRect(RectF(barL, barT, barR, barT + barH), barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 0.4f) })
+canvas.drawRoundRect(RectF(barL, barT, barL + (barR - barL) * (pct.coerceIn(0, 100) / 100f), barT + barH), barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.color })
+} else {
+val segs = 10; val gap = 3f * dp; val segW = (barR - barL - gap * (segs - 1)) / segs
+val active = ((pct.coerceIn(0, 100) / 100f) * segs).roundToInt()
+for (i in 0 until segs) {
+canvas.drawRoundRect(RectF(barL + i * (segW + gap), barT, barL + i * (segW + gap) + segW, barT + barH), 2.5f * dp, 2.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (i < active) pal.color else withAlpha(Color.WHITE, 0.14f) })
+}
+}
+}
+return bmp
+}
+​fun renderAccessoryPill(w: Int, h: Int, cfg: WidgetConfig, pct: Int, isWatch: Boolean, isLeft: Boolean, hasPair: Boolean, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val outerPad = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val innerGap = 3f * dp
+val left = if (!hasPair || isLeft) outerPad else innerGap
+val right = if (!hasPair || !isLeft) bw - outerPad else bw - innerGap
+val pillH = min(bh - 3f * dp, (if (isCompact) 31f else 44f) * dp)
+val top = (bh - pillH) / 2f
+val rect = RectF(left, top, right, top + pillH)
+val rad = innerRadius(cfg, pillH, dp)
+val pal = getBatteryPalette(pct, cfg)
+val pctColor = if (cfg.batPctColor == "white") Color.WHITE else pal.color
+val pctScale = cfg.batPctScale / 100f
+​canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fill })
+if (pct in 1..100) {
+val clip = Path().apply { addRoundRect(rect, rad, rad, Path.Direction.CW) }
+canvas.save(); canvas.clipPath(clip)
+canvas.drawRect(rect.left, rect.top, rect.left + rect.width() * (pct / 100f), rect.bottom, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fillStrong })
+canvas.restore()
+}
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = pal.border })
+​val pctStr = if (pct in 0..100) "$pct%" else "– %"
+val pP = basePaint(pctColor, (if (isCompact) 13f else 18.5f) * pctScale * dp, bold = cfg.batPctBold)
+val icSz = (if (isCompact) 13f else 16f) * dp
+val totalW = icSz + 5f * dp + pP.measureText(pctStr)
+val sx = rect.centerX() - totalW / 2f
+val cy = rect.centerY()
+if (isWatch) drawWatchIcon(canvas, sx + icSz / 2f, cy, icSz, pal.color, dp)
+else drawBudsIcon(canvas, sx + icSz / 2f, cy, icSz, pal.color, dp)
+canvas.drawText(pctStr, sx + icSz + 5f * dp, cy - (pP.fontMetrics.ascent + pP.fontMetrics.descent) / 2f, pP)
+return bmp
+}
+​fun renderYtButton(w: Int, h: Int, cfg: WidgetConfig, isPodcast: Boolean, isLeft: Boolean, dp: Float, isCompact: Boolean): Bitmap {
+val bw = max(1, w); val bh = max(1, h)
+val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+val canvas = Canvas(bmp)
+val outerPad = (if (isCompact) 10f else 12f) * dp * (cfg.paddingScale / 100f)
+val innerGap = 3f * dp
+val left = if (isLeft) outerPad else innerGap
+val right = if (isLeft) bw - innerGap else bw - outerPad
+val ytPal = getYtPalette(cfg)
+val title = if (isPodcast) "Podcasty" else "Hudba"
+val sub = if (isPodcast) "Nové" else "Uložená"
+​if (cfg.ytStyle == "icons") {
+val btnH = min(bh - 14f * dp, (if (isCompact) 30f else 54f) * dp)
+val top = (bh - btnH - 12f * dp) / 2f
+val rect = RectF(left, top, right, top + btnH)
+val rad = innerRadius(cfg, btnH, dp)
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 0.28f) })
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * dp; color = withAlpha(Color.WHITE, 0.34f) })
+val cr = (if (isCompact) 9f else 15f) * dp
+canvas.drawCircle(rect.centerX(), rect.centerY(), cr, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ytPal.iconBg })
+if (isPodcast) drawMicIcon(canvas, rect.centerX(), rect.centerY(), cr * 1.1f, ytPal.iconFg, dp)
+else drawMusicIcon(canvas, rect.centerX(), rect.centerY(), cr * 1.1f, ytPal.iconFg, dp)
+val lP = basePaint(withAlpha(Color.WHITE, 0.90f), (if (isCompact) 9f else 11f) * dp, bold = true).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(title, rect.centerX(), rect.bottom + 10.5f * dp, lP)
+} else {
+val btnH = min(bh - 4f * dp, (if (isCompact) 36f else 68f) * dp)
+val top = (bh - btnH) / 2f
+val rect = RectF(left, top, right, top + btnH)
+val rad = innerRadius(cfg, btnH, dp)
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ytPal.fill })
+canvas.drawRoundRect(rect, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.45f * dp; color = ytPal.border })
+val cx = rect.centerX(); val cy = rect.centerY()
+val icSz = (if (isCompact) 12f else 19f) * dp
+val icY = if (isCompact) cy - 5f * dp else cy - 13f * dp
+if (isPodcast) drawMicIcon(canvas, cx, icY, icSz, ytPal.text, dp)
+else drawMusicIcon(canvas, cx, icY, icSz, ytPal.text, dp)
+val tP = basePaint(Color.WHITE, (if (isCompact) 9.5f else 12.5f) * dp, bold = true).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(title, cx, if (isCompact) cy + 10f * dp else cy + 9f * dp, tP)
+if (!isCompact) {
+val sP = basePaint(withAlpha(Color.WHITE, 0.65f), 9.5f * dp).apply { textAlign = Paint.Align.CENTER }
+canvas.drawText(sub, cx, cy + 22f * dp, sP)
+}
+}
+return bmp
+}
+​fun renderCompositePreview(w: Int, h: Int, cfg: WidgetConfig, data: WidgetData, dp: Float): Bitmap {
+val isCompact = (h / dp) <= 255f
+val bmp = renderBackground(w, h, cfg, dp, isCompact)
+val c = Canvas(bmp)
+val weatherH = if (isCompact) (h * 0.46f).roundToInt() else (128f * dp).roundToInt()
+c.drawBitmap(renderWeather(w, weatherH, cfg, data, dp, isCompact, true), 0f, 0f, null)
+val pH = (52f * dp).roundToInt(); val accH = (50f * dp).roundToInt(); val ytH = (76f * dp).roundToInt()
+val ytY = h - ytH; val accY = ytY - accH; val pY = accY - pH
+c.drawBitmap(renderPhoneBattery(w, pH, cfg, data.phoneBat, data.phoneCharging, dp, isCompact, true), 0f, pY.toFloat(), null)
+val bv = if (cfg.manualBudsBat in 0..100) cfg.manualBudsBat else data.budsBat
+val wv = if (cfg.manualWatchBat in 0..100) cfg.manualWatchBat else data.watchBat
+val half = w / 2
+if (cfg.showBuds) c.drawBitmap(renderAccessoryPill(half, accH, cfg, bv, false, true, cfg.showWatch, dp, isCompact), 0f, accY.toFloat(), null)
+if (cfg.showWatch) c.drawBitmap(renderAccessoryPill(w - half, accH, cfg, wv, true, false, cfg.showBuds, dp, isCompact), half.toFloat(), accY.toFloat(), null)
+c.drawBitmap(renderYtButton(half, ytH, cfg, false, true, dp, isCompact), 0f, ytY.toFloat(), null)
+c.drawBitmap(renderYtButton(w - half, ytH, cfg, true, false, dp, isCompact), half.toFloat(), ytY.toFloat(), null)
+return bmp
+}
+​private fun drawWeatherIcon(canvas: Canvas, kind: String, cx: Float, bottomY: Float, size: Float, color: Int, dp: Float) {
+val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = max(1.4f * dp, size * 0.09f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+when (kind) {
+"sun" -> { val cy = bottomY - size / 2f; canvas.drawCircle(cx, cy, size * 0.23f, stroke); for (i in 0 until 8) { val a = Math.toRadians((i * 45).toDouble()); canvas.drawLine(cx + Math.cos(a).toFloat() * size * 0.34f, cy + Math.sin(a).toFloat() * size * 0.34f, cx + Math.cos(a).toFloat() * size * 0.46f, cy + Math.sin(a).toFloat() * size * 0.46f, stroke) } }
+"cloud" -> drawCloudShape(canvas, cx, bottomY - stroke.strokeWidth / 2f, size, stroke)
+"partly" -> { val scx = cx + size * 0.16f; val scy = bottomY - size * 0.56f; val sr = size * 0.18f; canvas.drawArc(RectF(scx - sr, scy - sr, scx + sr, scy + sr), -145f, 225f, false, stroke); drawCloudShape(canvas, cx - size * 0.05f, bottomY - stroke.strokeWidth / 2f, size * 0.84f, stroke) }
+"snow" -> { drawCloudShape(canvas, cx, bottomY - size * 0.28f, size * 0.92f, stroke); val d = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }; canvas.drawCircle(cx - size * 0.2f, bottomY - size * 0.1f, max(1.2f, size * 0.06f), d); canvas.drawCircle(cx, bottomY - size * 0.05f, max(1.2f, size * 0.06f), d); canvas.drawCircle(cx + size * 0.2f, bottomY - size * 0.1f, max(1.2f, size * 0.06f), d) }
+else -> { drawCloudShape(canvas, cx, bottomY - size * 0.28f, size * 0.94f, stroke); canvas.drawLine(cx - size * 0.22f, bottomY - size * 0.18f, cx - size * 0.22f, bottomY - size * 0.04f, stroke); canvas.drawLine(cx, bottomY - size * 0.13f, cx, bottomY - stroke.strokeWidth / 2f, stroke); canvas.drawLine(cx + size * 0.22f, bottomY - size * 0.18f, cx + size * 0.22f, bottomY - size * 0.04f, stroke) }
+}
+}
+​private fun drawCloudShape(canvas: Canvas, cx: Float, botY: Float, w: Float, paint: Paint) {
+val h = w * 0.56f; val left = cx - w * 0.44f; val right = cx + w * 0.44f
+canvas.drawPath(Path().apply {
+moveTo(left + h * 0.34f, botY); lineTo(right - h * 0.28f, botY)
+cubicTo(right + w * 0.05f, botY, right + w * 0.04f, botY - h * 0.56f, right - w * 0.18f, botY - h * 0.56f)
+cubicTo(cx + w * 0.16f, botY - h * 1.15f, cx - w * 0.22f, botY - h * 1.10f, cx - w * 0.26f, botY - h * 0.56f)
+cubicTo(left - w * 0.04f, botY - h * 0.56f, left - w * 0.03f, botY, left + h * 0.34f, botY); close()
+}, paint)
+}
+​private fun drawPhoneIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp }
+c.drawRoundRect(RectF(cx - s * 0.3f, cy - s * 0.48f, cx + s * 0.3f, cy + s * 0.48f), 2f * dp, 2f * dp, p)
+c.drawCircle(cx, cy + s * 0.28f, 0.8f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+}
+private fun drawBoltIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int) {
+val h = s * 0.5f; c.drawPath(Path().apply { moveTo(cx + h * 0.15f, cy - h); lineTo(cx - h * 0.65f, cy + h * 0.1f); lineTo(cx, cy + h * 0.1f); lineTo(cx - h * 0.2f, cy + h); lineTo(cx + h * 0.65f, cy - h * 0.12f); lineTo(cx + h * 0.04f, cy - h * 0.12f); close() }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+}
+private fun drawBudsIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; strokeCap = Paint.Cap.ROUND }
+val r = s * 0.42f; c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f, false, p)
+c.drawRoundRect(RectF(cx - r - 1f * dp, cy, cx - r + 2.6f * dp, cy + r * 0.95f), 1.3f * dp, 1.3f * dp, p)
+c.drawRoundRect(RectF(cx + r - 2.6f * dp, cy, cx + r + 1f * dp, cy + r * 0.95f), 1.3f * dp, 1.3f * dp, p)
+}
+private fun drawWatchIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; strokeCap = Paint.Cap.ROUND }
+val r = s * 0.3f; c.drawCircle(cx, cy, r, p); c.drawLine(cx, cy - r * 0.48f, cx, cy, p); c.drawLine(cx, cy, cx + r * 0.36f, cy + r * 0.25f, p)
+c.drawLine(cx - r * 0.45f, cy - r - 2.2f * dp, cx + r * 0.45f, cy - r - 2.2f * dp, p); c.drawLine(cx - r * 0.45f, cy + r + 2.2f * dp, cx + r * 0.45f, cy + r + 2.2f * dp, p)
+}
+private fun drawMusicIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; strokeCap = Paint.Cap.ROUND }
+val h = s * 0.4f; c.drawLine(cx - h * 0.35f, cy + h * 0.65f, cx - h * 0.35f, cy - h * 0.65f, p); c.drawLine(cx + h * 0.65f, cy + h * 0.45f, cx + h * 0.65f, cy - h * 0.85f, p); c.drawLine(cx - h * 0.35f, cy - h * 0.65f, cx + h * 0.65f, cy - h * 0.85f, p)
+val d = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }; c.drawCircle(cx - h * 0.6f, cy + h * 0.65f, h * 0.28f, d); c.drawCircle(cx + h * 0.4f, cy + h * 0.45f, h * 0.28f, d)
+}
+private fun drawMicIcon(c: Canvas, cx: Float, cy: Float, s: Float, col: Int, dp: Float) {
+val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = 1.45f * dp; strokeCap = Paint.Cap.ROUND }
+val h = s * 0.38f; c.drawRoundRect(RectF(cx - h * 0.42f, cy - h * 0.95f, cx + h * 0.42f, cy + h * 0.25f), h * 0.42f, h * 0.42f, p)
+c.drawArc(RectF(cx - h * 0.88f, cy - h * 0.35f, cx + h * 0.88f, cy + h * 0.65f), 0f, 180f, false, p); c.drawLine(cx, cy + h * 0.65f, cx, cy + h * 1.0f, p)
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WeatherWorker.kt
+package cz.oneui.weatherbattery
+​import android.content.Context
+import androidx.work.*
+import java.util.concurrent.TimeUnit
+​class WeatherWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
+override suspend fun doWork(): Result {
+DataFetcher.readPhoneBattery(applicationContext)
+DataFetcher.readBluetoothBatteries(applicationContext)
+DataFetcher.fetchWeather(applicationContext)
+WeatherBatteryWidget.updateAllWidgets(applicationContext)
+return Result.success()
+}
+​companion object {
+fun schedulePeriodic(ctx: Context) {
+WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+"oneui_weather_periodic",
+ExistingPeriodicWorkPolicy.KEEP,
+PeriodicWorkRequestBuilder<WeatherWorker>(30, TimeUnit.MINUTES).setConstraints(Constraints.NONE).build()
+)
+}
+fun refreshNow(ctx: Context) {
+WorkManager.getInstance(ctx).enqueueUniqueWork(
+"oneui_weather_now",
+ExistingWorkPolicy.REPLACE,
+OneTimeWorkRequestBuilder<WeatherWorker>().build()
+)
+}
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/WeatherBatteryWidget.kt
+package cz.oneui.weatherbattery
+​import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.bluetooth.BluetoothDevice
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import kotlin.math.min
+import kotlin.math.roundToInt
+​class WeatherBatteryWidget : AppWidgetProvider() {
+override fun onEnabled(context: Context) {
+super.onEnabled(context)
+WeatherWorker.schedulePeriodic(context)
+WeatherWorker.refreshNow(context)
+}
+​override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+DataFetcher.readPhoneBattery(context)
+DataFetcher.readBluetoothBatteries(context)
+ids.forEach { updateSingleWidget(context, mgr, it) }
+WeatherWorker.schedulePeriodic(context)
+WeatherWorker.refreshNow(context)
+}
+​override fun onAppWidgetOptionsChanged(context: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle) {
+updateSingleWidget(context, mgr, id)
+}
+​override fun onReceive(context: Context, intent: Intent) {
+super.onReceive(context, intent)
+when (intent.action) {
+"cz.oneui.weatherbattery.UPDATE_BATTERY" -> {
+WidgetPrefs.saveAccessoryBattery(
+context,
+if (intent.hasExtra("buds_level")) intent.getIntExtra("buds_level", -1) else null,
+if (intent.hasExtra("watch_level")) intent.getIntExtra("watch_level", -1) else null
+)
+updateAllWidgets(context)
+}
+"cz.oneui.weatherbattery.REFRESH" -> WeatherWorker.refreshNow(context)
+"android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" -> {
+val lvl = intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1)
+if (lvl in 0..100) {
+val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+val nm = try { dev?.name } catch (_: SecurityException) { null }
+if (DataFetcher.isWatchDeviceName(nm)) WidgetPrefs.saveAccessoryBattery(context, watch = lvl)
+else WidgetPrefs.saveAccessoryBattery(context, buds = lvl)
+updateAllWidgets(context)
+}
+}
+"android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" -> {
+DataFetcher.readBluetoothBatteries(context)
+updateAllWidgets(context)
+}
+}
+}
+​companion object {
+fun updateAllWidgets(ctx: Context) {
+val mgr = AppWidgetManager.getInstance(ctx)
+mgr.getAppWidgetIds(ComponentName(ctx, WeatherBatteryWidget::class.java)).forEach { updateSingleWidget(ctx, mgr, it) }
+}
+​private fun updateSingleWidget(ctx: Context, mgr: AppWidgetManager, widgetId: Int) {
+val cfg = WidgetPrefs.loadConfig(ctx)
+val data = WidgetPrefs.loadData(ctx)
+val (phoneBat, charging) = DataFetcher.readPhoneBattery(ctx)
+val opts = mgr.getAppWidgetOptions(widgetId)
+val wDp = (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).takeIf { it > 0 } ?: 180).toFloat().coerceIn(145f, 360f)
+val hDp = (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 320).takeIf { it > 0 } ?: 320).toFloat().coerceIn(160f, 760f)
+val isCompact = hDp <= 255f
+val scale = min(ctx.resources.displayMetrics.density, if (wDp * hDp > 90_000f) 1.9f else 2.4f)
+val bgScale = min(scale, 1.8f)
+​val views = RemoteViews(ctx.packageName, if (isCompact) R.layout.widget_weather_battery else R.layout.widget_weather_battery_tall)
+views.setImageViewBitmap(R.id.img_bg, WidgetRenderer.renderBackground((wDp * bgScale).roundToInt(), (hDp * bgScale).roundToInt(), cfg, bgScale, isCompact))
+​val fullW = (wDp * scale).roundToInt()
+val weatherHDp = if (isCompact) hDp * 0.46f else 128f
+views.setImageViewBitmap(R.id.img_weather, WidgetRenderer.renderWeather(fullW, (weatherHDp * scale).roundToInt(), cfg, data, scale, isCompact, true))
+​val pHDp = if (isCompact) (hDp * 0.54f) * 0.29f else 52f
+val accHDp = if (isCompact) (hDp * 0.54f) * 0.27f else 50f
+val ytHDp = if (isCompact) (hDp * 0.54f) * 0.44f else 76f
+views.setImageViewBitmap(R.id.img_phone_bat, WidgetRenderer.renderPhoneBattery(fullW, (pHDp * scale).roundToInt(), cfg, phoneBat, charging, scale, isCompact, true))
+​val bv = if (cfg.manualBudsBat in 0..100) cfg.manualBudsBat else data.budsBat
+val wv = if (cfg.manualWatchBat in 0..100) cfg.manualWatchBat else data.watchBat
+val hasPair = cfg.showBuds && cfg.showWatch
+val accH = (accHDp * scale).roundToInt()
+if (!cfg.showBuds && !cfg.showWatch) {
+views.setViewVisibility(R.id.row_acc, View.GONE)
+} else {
+views.setViewVisibility(R.id.row_acc, View.VISIBLE)
+views.setViewVisibility(R.id.img_buds, if (cfg.showBuds) View.VISIBLE else View.GONE)
+views.setViewVisibility(R.id.img_watch, if (cfg.showWatch) View.VISIBLE else View.GONE)
+if (cfg.showBuds) views.setImageViewBitmap(R.id.img_buds, WidgetRenderer.renderAccessoryPill(if (hasPair) fullW / 2 else fullW, accH, cfg, bv, false, true, hasPair, scale, isCompact))
+if (cfg.showWatch) views.setImageViewBitmap(R.id.img_watch, WidgetRenderer.renderAccessoryPill(if (hasPair) fullW - fullW / 2 else fullW, accH, cfg, wv, true, false, hasPair, scale, isCompact))
+}
+​val halfW = fullW / 2; val ytH = (ytHDp * scale).roundToInt()
+views.setImageViewBitmap(R.id.img_yt_music, WidgetRenderer.renderYtButton(halfW, ytH, cfg, false, true, scale, isCompact))
+views.setImageViewBitmap(R.id.img_yt_podcasts, WidgetRenderer.renderYtButton(fullW - halfW, ytH, cfg, true, false, scale, isCompact))
+​views.setOnClickPendingIntent(R.id.img_weather, pi(ctx, widgetId * 10 + 1, weatherIntent(ctx, cfg)))
+views.setOnClickPendingIntent(R.id.img_phone_bat, pi(ctx, widgetId * 10 + 2, configIntent(ctx, widgetId)))
+views.setOnClickPendingIntent(R.id.img_buds, pi(ctx, widgetId * 10 + 3, pkgIntent(ctx, "com.samsung.android.app.watchmanager", widgetId)))
+views.setOnClickPendingIntent(R.id.img_watch, pi(ctx, widgetId * 10 + 4, pkgIntent(ctx, "com.sec.android.app.shealth", widgetId)))
+views.setOnClickPendingIntent(R.id.img_yt_music, pi(ctx, widgetId * 10 + 5, ytIntent(ctx, cfg.ytMusicUrl, widgetId)))
+views.setOnClickPendingIntent(R.id.img_yt_podcasts, pi(ctx, widgetId * 10 + 6, ytIntent(ctx, cfg.ytPodcastsUrl, widgetId)))
+mgr.updateAppWidget(widgetId, views)
+}
+​private fun pi(ctx: Context, code: Int, intent: Intent) =
+PendingIntent.getActivity(ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+​private fun configIntent(ctx: Context, id: Int) = Intent(ctx, ConfigActivity::class.java).apply {
+putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+}
+​private fun pkgIntent(ctx: Context, pkg: String, id: Int) =
+ctx.packageManager.getLaunchIntentForPackage(pkg)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } ?: configIntent(ctx, id)
+​private fun weatherIntent(ctx: Context, cfg: WidgetConfig): Intent {
+val pm = ctx.packageManager
+val pkg = when (cfg.weatherApp) {
+"google" -> "com.google.android.googlequicksearchbox"
+"windy" -> "com.windyty.android"
+"yr" -> "no.nrk.yr"
+"aladin" -> "cz.chmi.aladin"
+else -> "com.sec.android.daemonapp"
+}
+if (cfg.weatherApp == "google") {
+val gw = Intent(Intent.ACTION_VIEW, Uri.parse("dynact://velour/weather/ProxyActivity")).apply { setPackage(pkg); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+if (gw.resolveActivity(pm) != null) return gw
+}
+pm.getLaunchIntentForPackage(pkg)?.let { return it.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } }
+return Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=pocasi")).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+}
+​private fun ytIntent(ctx: Context, url: String, id: Int): Intent {
+val pm = ctx.packageManager
+val ytPkg = "com.google.android.apps.youtube.music"
+val deep = Intent(Intent.ACTION_VIEW, Uri.parse(url.trim().ifEmpty { "https://music.youtube.com/library" })).apply { setPackage(ytPkg); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+if (deep.resolveActivity(pm) != null) return deep
+pm.getLaunchIntentForPackage(ytPkg)?.let { return it.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } }
+return configIntent(ctx, id)
+}
+}
+}
+EOF
+​cat <<'EOF' > app/src/main/java/cz/oneui/weatherbattery/ConfigActivity.kt
+package cz.oneui.weatherbattery
+​import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import kotlinx.coroutines.*
+import kotlin.math.roundToInt
+​class ConfigActivity : AppCompatActivity() {
+private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+private lateinit var cfg: WidgetConfig
+private lateinit var previewImg: ImageView
+private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+​override fun onCreate(savedInstanceState: Bundle?) {
+super.onCreate(savedInstanceState)
+setResult(RESULT_CANCELED)
+appWidgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+cfg = WidgetPrefs.loadConfig(this)
+DataFetcher.readPhoneBattery(this)
+DataFetcher.readBluetoothBatteries(this)
+buildUi()
+refreshPreview()
+}
+​override fun onDestroy() { super.onDestroy(); scope.cancel() }
+​private fun refreshPreview() {
+previewImg.setImageBitmap(WidgetRenderer.renderCompositePreview(dp(200), dp(320), cfg, WidgetPrefs.loadData(this), resources.displayMetrics.density))
+}
+​private fun card() = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14))
+background = GradientDrawable().apply { setColor(Color.parseColor("#0C1C28")); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.parseColor("#2A78B4D2")) }
+layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+}
+​private fun title(t: String) = TextView(this).apply { text = t.uppercase(); textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 0, 0, dp(8)) }
+private fun lbl(t: String) = TextView(this).apply { text = t; textSize = 12.5f; setTextColor(Color.parseColor("#DCE6EE")); setPadding(0, dp(6), 0, dp(4)) }
+​private fun buildUi() {
+val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#071018")) }
+val hdr = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16), dp(14), dp(16), dp(10)); setBackgroundColor(Color.parseColor("#091520")) }
+hdr.addView(TextView(this).apply { text = "One UI Widget 2×3 — Nastavení"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LinearLayout.LayoutParams(dp(170), dp(272)).apply { topMargin = dp(8) } }
+hdr.addView(previewImg); root.addView(hdr)
+​val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(24)) }
+​body.addView(card().apply {
+addView(title("Témata & Podklad"))
+addView(chips(listOf("oneui" to "One UI", "amoled" to "AMOLED", "frost" to "Sklo", "slate" to "Břidlice", "sunset" to "Soumrak", "forest" to "Lesní"), { cfg.theme }) { k -> cfg = WidgetPrefs.applyTheme(cfg, k); buildUi(); refreshPreview() })
+addView(slider("Průhlednost", cfg.opacity, 25, 100, "%") { v -> cfg = cfg.copy(opacity = v); refreshPreview() })
+addView(slider("Velikost teploty", cfg.tempScale, 80, 115, "%") { v -> cfg = cfg.copy(tempScale = v); refreshPreview() })
+addView(switchRow("Zobrazit „°C“ u teploty", cfg.showUnitC) { ch -> cfg = cfg.copy(showUnitC = ch); refreshPreview() })
+addView(switchRow("Oddělovací linka pod počasím", cfg.showDivider) { ch -> cfg = cfg.copy(showDivider = ch); refreshPreview() })
+})
+​body.addView(card().apply {
+addView(title("Procenta baterií & Styly"))
+addView(lbl("Barva procent"))
+addView(chips(listOf("white" to "Bílá", "status" to "Podle stavu"), { cfg.batPctColor }) { k -> cfg = cfg.copy(batPctColor = k); refreshPreview() })
+addView(switchRow("Tučné písmo (%)", cfg.batPctBold) { ch -> cfg = cfg.copy(batPctBold = ch); refreshPreview() })
+addView(slider("Velikost %", cfg.batPctScale, 80, 130, "%") { v -> cfg = cfg.copy(batPctScale = v); refreshPreview() })
+addView(lbl("Indikátor telefonu"))
+addView(chips(listOf("segments" to "Segmenty", "bar" to "Lišta", "fill" to "Plná pilulka"), { cfg.phoneStyle }) { k -> cfg = cfg.copy(phoneStyle = k); refreshPreview() })
+addView(lbl("Předpověď (1 další den)"))
+addView(chips(listOf("clean" to "Čistý řádek", "pill" to "Pilulka"), { cfg.forecastStyle }) { k -> cfg = cfg.copy(forecastStyle = k); refreshPreview() })
+addView(lbl("Styl YT Music"))
+addView(chips(listOf("pills" to "Pilulky", "icons" to "Kulaté ikony"), { cfg.ytStyle }) { k -> cfg = cfg.copy(ytStyle = k); refreshPreview() })
+addView(switchRow("Sluchátka (Samsung Wearable)", cfg.showBuds) { ch -> cfg = cfg.copy(showBuds = ch); refreshPreview() })
+addView(switchRow("Hodinky (Samsung Health)", cfg.showWatch) { ch -> cfg = cfg.copy(showWatch = ch); refreshPreview() })
+})
+​val cityIn = input(cfg.cityName, "Hodonín")
+val budsIn = input(if (cfg.manualBudsBat >= 0) cfg.manualBudsBat.toString() else "", "-1 = auto", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
+val watchIn = input(if (cfg.manualWatchBat >= 0) cfg.manualWatchBat.toString() else "", "-1 = auto", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
+​body.addView(card().apply {
+addView(title("Počasí & Ruční baterie"))
+addView(lbl("Text pod teplotou"))
+addView(chips(listOf("full" to "Město · den datum", "day" to "Město · den", "short" to "Město · ne 20.12.", "city" to "Jen město"), { cfg.citySubFormat }) { k -> cfg = cfg.copy(citySubFormat = k); refreshPreview() })
+addView(lbl("Kliknutí na počasí otevře"))
+addView(chips(listOf("google" to "Google", "samsung" to "Samsung", "windy" to "Windy", "yr" to "Yr.no", "aladin" to "Aladin"), { cfg.weatherApp }) { k -> cfg = cfg.copy(weatherApp = k) })
+addView(lbl("Město"))
+addView(cityIn)
+addView(lbl("Ruční % sluchátek (prázdné = auto BT)"))
+addView(budsIn)
+addView(lbl("Ruční % hodinek (prázdné = auto BT)"))
+addView(watchIn)
+})
+​body.addView(actionBtn("Uložit a aktualizovat widget", "#47B5CC", "#061824") {
+cfg = cfg.copy(
+cityName = cityIn.text.toString().trim().ifEmpty { cfg.cityName },
+manualBudsBat = budsIn.text.toString().trim().toIntOrNull()?.takeIf { it in 0..100 } ?: -1,
+manualWatchBat = watchIn.text.toString().trim().toIntOrNull()?.takeIf { it in 0..100 } ?: -1
+)
+WidgetPrefs.saveConfig(this, cfg)
+WeatherWorker.schedulePeriodic(this)
+WeatherWorker.refreshNow(this)
+WeatherBatteryWidget.updateAllWidgets(this)
+if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+Toast.makeText(this, "Uloženo!", Toast.LENGTH_SHORT).show()
+finish()
+})
+​scroll.addView(body); root.addView(scroll); setContentView(root)
+}
+​private fun chips(items: List<Pair<String, String>>, sel: () -> String, onPick: (String) -> Unit) = HorizontalScrollView(this).apply {
+isHorizontalScrollBarEnabled = false
+val row = LinearLayout(this@ConfigActivity).apply { orientation = LinearLayout.HORIZONTAL }
+val btns = mutableListOf<Pair<String, TextView>>()
+fun style() { val cur = sel(); btns.forEach { (k, tv) -> val a = k == cur; tv.setTextColor(if (a) Color.WHITE else Color.parseColor("#CBD5E1")); tv.typeface = if (a) Typeface.DEFAULT_BOLD else Typeface.DEFAULT; tv.background = GradientDrawable().apply { setColor(if (a) Color.parseColor("#3347B5CC") else Color.parseColor("#0FFFFFFF")); cornerRadius = dp(12).toFloat(); setStroke(dp(1), if (a) Color.parseColor("#AA47B5CC") else Color.parseColor("#1FFFFFFF")) } } }
+items.forEach { (k, t) -> val tv = TextView(this@ConfigActivity).apply { text = t; textSize = 11.5f; setPadding(dp(12), dp(8), dp(12), dp(8)); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(6) }; setOnClickListener { onPick(k); style() } }; btns.add(k to tv); row.addView(tv) }
+style(); addView(row)
+}
+​private fun slider(t: String, init: Int, minV: Int, maxV: Int, unit: String, onCh: (Int) -> Unit) = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(2))
+val valTv = TextView(this@ConfigActivity).apply { text = "$init $unit"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) }
+addView(LinearLayout(this@ConfigActivity).apply { orientation = LinearLayout.HORIZONTAL; addView(TextView(this@ConfigActivity).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#DCE6EE")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }); addView(valTv) })
+addView(SeekBar(this@ConfigActivity).apply { max = maxV - minV; progress = (init - minV).coerceIn(0, max); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { val v = p + minV; valTv.text = "$v $unit"; if (u) onCh(v) }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) })
+}
+​private fun switchRow(t: String, init: Boolean, onT: (Boolean) -> Unit) = LinearLayout(this).apply {
+orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(4))
+addView(TextView(this@ConfigActivity).apply { text = t; textSize = 12.5f; setTextColor(Color.parseColor("#E2E8F0")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+addView(Switch(this@ConfigActivity).apply { isChecked = init; setOnCheckedChangeListener { _, ch -> onT(ch) } })
+}
+​private fun input(v: String, h: String, type: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
+setText(v); hint = h; inputType = type; textSize = 12.5f; setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#64748B"))
+setPadding(dp(12), dp(9), dp(12), dp(9))
+background = GradientDrawable().apply { setColor(Color.parseColor("#55000000")); cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.parseColor("#2AFFFFFF")) }
+}
+​private fun actionBtn(t: String, bg: String, fg: String = "#FFFFFF", onCl: () -> Unit) = TextView(this).apply {
+text = t; textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.parseColor(fg)); setPadding(dp(14), dp(13), dp(14), dp(13))
+background = GradientDrawable().apply { setColor(Color.parseColor(bg)); cornerRadius = dp(14).toFloat() }
+layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+setOnClickListener { onCl() }
+}
+}
+EOF
 ​- name: Nastaveni Java 17
 uses: actions/setup-java@v4
 with:
